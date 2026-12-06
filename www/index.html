@@ -79,8 +79,8 @@
       <div id="tab-tools" style="display:none">
         <div class="tool-card">
           <h3>🤖 AI 生成行程</h3>
-          <p>输入天数和节奏，按目的地生成一版行程，生成后可以逐条改。</p>
-          <div class="hint">本地模板生成，不联网、不调用任何服务器，只做行程骨架参考。</div>
+          <p>按城市顺序生成每天行程，城市之间自动加上交通段，景点之间给出地铁 / 打车用时（均为估算），生成后可以逐条改。</p>
+          <div class="hint">本地模板生成，不联网、不调用任何服务器，只做行程骨架参考。含香港 / 澳门时请先确认港澳通行证及签注有效。</div>
           <div class="field-row">
             <div class="field">
               <label>节奏</label>
@@ -151,9 +151,20 @@
   <div class="sheet-body">
     <h2>新建旅行</h2>
     <div class="field">
-      <label>目的地</label>
-      <input id="f-dest" placeholder="例如：重庆" maxlength="20">
+      <label>出发城市（用于智能排序，可不填）</label>
+      <input id="f-origin" list="city-datalist" placeholder="例如：上海（不填则从第一个城市出发）" maxlength="20">
     </div>
+    <div class="field">
+      <label>城市（按顺序添加，每个城市填天数，不填用建议天数）</label>
+      <div id="f-city-list"></div>
+      <div class="btn-row">
+        <button class="btn ghost small" id="btn-add-city" type="button">＋ 添加城市</button>
+        <button class="btn ghost small" id="btn-smart-sort" type="button">🧭 智能排序</button>
+      </div>
+      <div id="sort-result" class="sort-result" style="display:none"></div>
+      <div id="f-permit-hint" class="permit-banner" style="display:none">🛂 <b>证件提醒</b>：行程包含香港 / 澳门，内地居民需持有效《往来港澳通行证》及有效签注，身份证不能代替。请提前在户口所在地出入境管理部门办理，并确认签注在有效期内。</div>
+    </div>
+    <datalist id="city-datalist"></datalist>
     <div class="field-row">
       <div class="field">
         <label>出发日期</label>
