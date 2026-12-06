@@ -22,12 +22,93 @@
   <main>
     <!-- 旅行列表 -->
     <section id="view-trips" class="view active">
+      <div class="planner-hero" id="btn-open-planner">
+        <div class="ph-emoji">🧭</div>
+        <div class="ph-info">
+          <h3>多城市规划</h3>
+          <p>选 3~4 个城市，填好各待几天，自动排顺路顺序、推荐值得去的地方</p>
+        </div>
+        <span class="ph-arrow">›</span>
+      </div>
       <div id="trip-list"></div>
       <div id="trip-empty" class="empty" style="display:none">
         <span class="big">🧳</span>
         还没有旅行计划<br>点右上角 ＋ 创建你的第一趟旅行
       </div>
       <button class="btn block" id="btn-new-trip-2">＋ 新建旅行</button>
+    </section>
+
+    <!-- 多城市规划（独立页：选城市 → 定天数 → 排顺序 → 生成） -->
+    <section id="view-planner" class="view">
+      <div class="planner-head">
+        <button class="mini-btn back-btn" id="btn-planner-back" type="button">‹ 返回</button>
+        <h2>🧭 多城市规划</h2>
+        <p>一步一步来：选城市、定天数、排顺序、生成行程</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-title"><span class="step-num">1</span>出发信息</div>
+        <div class="field-row">
+          <div class="field">
+            <label>出发城市（用于智能排序）</label>
+            <input id="pl-origin" list="city-datalist" placeholder="例如：上海" maxlength="20">
+          </div>
+          <div class="field">
+            <label>出发日期</label>
+            <input id="pl-start" type="date">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>人数</label>
+            <input id="pl-people" type="number" min="1" max="30" value="2">
+          </div>
+          <div class="field">
+            <label>总天数（按各城市天数自动算）</label>
+            <input id="pl-total" disabled value="0 天">
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-title"><span class="step-num">2</span>选城市、定天数</div>
+        <div class="field">
+          <input id="pl-city-search" placeholder="🔍 搜索城市，如 北京 / 西安…" maxlength="20">
+        </div>
+        <div class="city-chips" id="pl-city-chips"></div>
+        <div id="pl-city-cards"></div>
+        <p class="hint">点城市加入行程；每个城市卡片上直接显示推荐地点和建议天数，点「＋加入 / ✓ 已选」挑要去的地方。</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-title"><span class="step-num">3</span>排个顺路的顺序</div>
+        <button class="btn ghost block" id="btn-pl-sort" type="button">🧭 智能排序</button>
+        <div id="pl-sort-result" class="sort-result" style="display:none"></div>
+        <div id="pl-permit" class="permit-banner" style="display:none">🛂 <b>证件提醒</b>：行程包含香港 / 澳门，内地居民需持有效《往来港澳通行证》及有效签注，身份证不能代替。请提前在户口所在地出入境管理部门办理，并确认签注在有效期内。</div>
+      </div>
+
+      <div class="step-card">
+        <div class="step-title"><span class="step-num">4</span>生成行程</div>
+        <div class="field-row">
+          <div class="field">
+            <label>节奏</label>
+            <select id="pl-pace">
+              <option value="relaxed">休闲慢游</option>
+              <option value="normal" selected>常规</option>
+              <option value="fast">特种兵</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>偏好</label>
+            <select id="pl-pref">
+              <option value="all" selected>都要</option>
+              <option value="sight">多看景点</option>
+              <option value="food">多吃美食</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn block" id="btn-pl-generate" type="button">🤖 生成行程</button>
+      </div>
     </section>
 
     <!-- 旅行详情 -->
@@ -141,6 +222,7 @@
   <nav class="bottom-nav">
     <div class="inner">
       <button class="nav-btn on" id="nav-trips">🧳<span>我的旅行</span></button>
+      <button class="nav-btn" id="nav-planner">🧭<span>多城市规划</span></button>
       <button class="nav-btn" id="nav-new">＋<span>新建旅行</span></button>
     </div>
   </nav>
