@@ -5,3 +5,4 @@ android/local.properties
 android/*.iml
 *.apk
 .DS_Store
+apk/
