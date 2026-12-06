@@ -1,0 +1,1 @@
+{"dependencies":{"@capacitor/android":"^7.4.0","@capacitor/cli":"^7.4.0","@capacitor/core":"^7.4.0"},"description":"旅行行程规划 — Gooh旅记风格的移动端行程规划 App（Capacitor 包装）","name":"gooh-travel","private":true,"scripts":{"open:android":"cap open android","sync":"cap sync android"},"version":"1.0.0","devDependencies":{"typescript":"^5.8.3"}}

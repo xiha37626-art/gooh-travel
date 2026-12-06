@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">旅行行程规划</string>
+    <string name="title_activity_main">旅行行程规划</string>
+    <string name="package_name">com.gooh.travel</string>
+    <string name="custom_url_scheme">com.gooh.travel</string>
+</resources>

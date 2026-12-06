@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#ff7a45">
+<title>旅行行程规划</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="logo">🐶</span>
+    <div>
+      <h1>旅行行程规划</h1>
+      <p>你的旅行搭子 · 行程 / 记账 / 行李</p>
+    </div>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="btn-new-trip" title="新建旅行">＋</button>
+  </header>
+
+  <main>
+    <!-- 旅行列表 -->
+    <section id="view-trips" class="view active">
+      <div id="trip-list"></div>
+      <div id="trip-empty" class="empty" style="display:none">
+        <span class="big">🧳</span>
+        还没有旅行计划<br>点右上角 ＋ 创建你的第一趟旅行
+      </div>
+      <button class="btn block" id="btn-new-trip-2">＋ 新建旅行</button>
+    </section>
+
+    <!-- 旅行详情 -->
+    <section id="view-detail" class="view">
+      <div class="trip-head" id="trip-head"></div>
+      <div class="tabs">
+        <button class="tab on" data-tab="plan">🗺️ 行程</button>
+        <button class="tab" data-tab="expense">💰 记账</button>
+        <button class="tab" data-tab="packing">🎒 行李</button>
+        <button class="tab" data-tab="tools">✨ 智能工具</button>
+      </div>
+
+      <!-- 行程页签 -->
+      <div id="tab-plan">
+        <div class="day-tabs" id="day-tabs"></div>
+        <div class="timeline" id="timeline"></div>
+        <div id="plan-empty" class="empty" style="display:none">
+          <span class="big">📍</span>
+          这一天还没有安排<br>点下面加一个地点，或用智能工具一键生成
+        </div>
+        <button class="btn block" id="btn-add-stop">＋ 添加地点</button>
+      </div>
+
+      <!-- 记账页签 -->
+      <div id="tab-expense" style="display:none">
+        <div class="expense-total" id="expense-total"></div>
+        <div class="breakdown" id="expense-breakdown"></div>
+        <div id="expense-list"></div>
+        <div id="expense-empty" class="empty" style="display:none">
+          <span class="big">💸</span>
+          还没有记账<br>把机票、酒店、吃饭的钱都记下来
+        </div>
+        <button class="btn block" id="btn-add-expense">＋ 记一笔</button>
+      </div>
+
+      <!-- 行李页签 -->
+      <div id="tab-packing" style="display:none">
+        <div class="tool-card">
+          <div class="progress" id="pack-progress"></div>
+          <div class="btn-row">
+            <button class="btn ghost small" id="btn-pack-preset">一键加入常用清单</button>
+            <button class="btn ghost small" id="btn-pack-add">＋ 自定义物品</button>
+          </div>
+        </div>
+        <div id="pack-list"></div>
+      </div>
+
+      <!-- 智能工具页签 -->
+      <div id="tab-tools" style="display:none">
+        <div class="tool-card">
+          <h3>🤖 AI 生成行程</h3>
+          <p>输入天数和节奏，按目的地生成一版行程，生成后可以逐条改。</p>
+          <div class="hint">本地模板生成，不联网、不调用任何服务器，只做行程骨架参考。</div>
+          <div class="field-row">
+            <div class="field">
+              <label>节奏</label>
+              <select id="ai-pace">
+                <option value="relaxed">休闲慢游</option>
+                <option value="normal" selected>常规</option>
+                <option value="fast">特种兵</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>偏好</label>
+              <select id="ai-pref">
+                <option value="all" selected>都要</option>
+                <option value="sight">多看景点</option>
+                <option value="food">多吃美食</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn block" id="btn-ai-generate">🤖 生成本趟行程</button>
+        </div>
+
+        <div class="tool-card">
+          <h3>🎫 导入订单</h3>
+          <p>粘贴火车票 / 机票订单短信或订单页文字，自动识别车次、时间和城市。</p>
+          <div class="field">
+            <label>订单文字</label>
+            <textarea id="order-text" placeholder="例如：D8662次 08:30 重庆西 → 成都东，12月20日，检票口A3"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>加入到哪一天</label>
+              <select id="order-day"></select>
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button class="btn ghost block" id="btn-order-parse">识别</button>
+            </div>
+          </div>
+          <div id="order-preview"></div>
+          <button class="btn block" id="btn-order-add" style="display:none">确认加入行程</button>
+        </div>
+
+        <div class="tool-card">
+          <h3>📝 笔记转行程</h3>
+          <p>粘贴旅游攻略 / 笔记，按“第X天”分段提取地点，生成行程条目。</p>
+          <div class="field">
+            <label>笔记文字</label>
+            <textarea id="note-text" placeholder="例如：第1天：洪崖洞、解放碑、长江索道；第2天：磁器口、李子坝……"></textarea>
+          </div>
+          <button class="btn ghost block" id="btn-note-parse">从笔记提取地点</button>
+          <div id="note-preview" style="margin-top:10px"></div>
+          <button class="btn block" id="btn-note-add" style="display:none">确认加入行程</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <div class="inner">
+      <button class="nav-btn on" id="nav-trips">🧳<span>我的旅行</span></button>
+      <button class="nav-btn" id="nav-new">＋<span>新建旅行</span></button>
+    </div>
+  </nav>
+</div>
+
+<!-- 新建旅行弹层 -->
+<div class="sheet" id="sheet-trip">
+  <div class="sheet-body">
+    <h2>新建旅行</h2>
+    <div class="field">
+      <label>目的地</label>
+      <input id="f-dest" placeholder="例如：重庆" maxlength="20">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>出发日期</label>
+        <input id="f-start" type="date">
+      </div>
+      <div class="field">
+        <label>返回日期</label>
+        <input id="f-end" type="date">
+      </div>
+    </div>
+    <div class="field">
+      <label>人数</label>
+      <input id="f-people" type="number" min="1" max="30" value="2">
+    </div>
+    <div class="field">
+      <label>封面颜色</label>
+      <div class="swatches" id="f-colors"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-trip-cancel">取消</button>
+      <button class="btn" id="btn-trip-save">创建旅行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 添加/编辑地点弹层 -->
+<div class="sheet" id="sheet-stop">
+  <div class="sheet-body">
+    <h2 id="stop-sheet-title">添加地点</h2>
+    <div class="field-row">
+      <div class="field">
+        <label>时间</label>
+        <input id="s-time" type="time" value="09:00">
+      </div>
+      <div class="field">
+        <label>分类</label>
+        <select id="s-cat">
+          <option>景点</option>
+          <option>美食</option>
+          <option>交通</option>
+          <option>住宿</option>
+          <option>其他</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>地点名称</label>
+      <input id="s-place" placeholder="例如：洪崖洞" maxlength="30">
+    </div>
+    <div class="field">
+      <label>车次 / 航班号（交通类填写，如 D8662）</label>
+      <input id="s-no" placeholder="例如：D8662 / CA1832（可不填）" maxlength="20">
+    </div>
+    <div class="field">
+      <label>备注</label>
+      <input id="s-note" placeholder="例如：夜景很美，记得带相机" maxlength="60">
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-stop-cancel">取消</button>
+      <button class="btn" id="btn-stop-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 记账弹层 -->
+<div class="sheet" id="sheet-expense">
+  <div class="sheet-body">
+    <h2>记一笔</h2>
+    <div class="field">
+      <label>金额（元）</label>
+      <input id="e-amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="例如：128">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>分类</label>
+        <select id="e-cat">
+          <option>餐饮</option>
+          <option>交通</option>
+          <option>住宿</option>
+          <option>门票</option>
+          <option>购物</option>
+          <option>其他</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>付款人</label>
+        <input id="e-payer" placeholder="我" maxlength="10">
+      </div>
+    </div>
+    <div class="field">
+      <label>备注</label>
+      <input id="e-note" placeholder="例如：火锅晚餐" maxlength="40">
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-expense-cancel">取消</button>
+      <button class="btn" id="btn-expense-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 行李自定义弹层 -->
+<div class="sheet" id="sheet-pack">
+  <div class="sheet-body">
+    <h2>添加物品</h2>
+    <div class="field">
+      <label>物品名称</label>
+      <input id="p-name" placeholder="例如：充电宝" maxlength="20">
+    </div>
+    <div class="field">
+      <label>分组</label>
+      <select id="p-group">
+        <option>证件</option>
+        <option>衣物</option>
+        <option>电子</option>
+        <option>洗漱</option>
+        <option>其他</option>
+      </select>
+    </div>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-pack-cancel">取消</button>
+      <button class="btn" id="btn-pack-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
