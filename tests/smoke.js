@@ -100,6 +100,51 @@ function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: tr
   /* 地点详情弹层 */
   w.openSpotDetail('北京', '故宫');
   check('地点详情弹层打开且有四块信息', d.getElementById('sheet-spot').classList.contains('open') && d.getElementById('spot-detail-body').innerHTML.includes('避坑提醒'));
+  check('地点详情有导航与收藏按钮', !!d.getElementById('btn-spot-nav') && !!d.getElementById('btn-spot-wish'));
+
+  /* v1.3.1：弹层滚动锁定（计数归零才解锁） */
+  check('弹层打开锁定背景滚动', d.body.classList.contains('sheet-locked') && w.sheetLockCount >= 1, 'count=' + w.sheetLockCount);
+  w.openSheet('sheet-nav');
+  check('双弹层叠加计数为 2', w.sheetLockCount === 2, 'count=' + w.sheetLockCount);
+  w.closeSheet('sheet-nav');
+  check('关一层仍锁定', w.sheetLockCount === 1 && d.body.classList.contains('sheet-locked'));
+  w.closeSheet('sheet-spot');
+  check('全部关闭后解锁', w.sheetLockCount === 0 && !d.body.classList.contains('sheet-locked'));
+
+  /* v1.3.1：想去清单 */
+  check('想去清单默认空数组', Array.isArray(w.store.wishlist) && w.store.wishlist.length === 0);
+  w.toggleWishlist('北京', '故宫');
+  check('收藏进想去清单', w.isWishlisted('北京', '故宫') && w.store.wishlist.length === 1);
+  w.toggleWishlist('北京', '故宫');
+  check('再点取消收藏', !w.isWishlisted('北京', '故宫') && w.store.wishlist.length === 0);
+
+  /* v1.3.1：预算管家（分类映射 + 预算 vs 实际） */
+  check('记账分类映射 餐饮/美食→餐饮', w.mapExpenseCat('美食') === '餐饮' && w.mapExpenseCat('景点') === '门票' && w.mapExpenseCat('购物') === '其他');
+  w.switchTab('expense');
+  check('预算区已渲染', !!d.getElementById('budget-box') && d.getElementById('budget-box').innerHTML.includes('预算管家'));
+  d.getElementById('budget-2').value = '500'; /* 餐饮预算 */
+  w.saveBudget();
+  check('预算保存到 trip.budget', w.getTrip(tripId).budget['餐饮'] === 500);
+  check('预算对比显示结余', d.getElementById('budget-box').innerHTML.includes('结余'));
+
+  /* v1.3.1：导航链接（高德/百度/网页版） */
+  check('导航链接含高德与百度 scheme', (() => { const u = w.navUrls(39.9163, 116.3972, '故宫'); return u.amap.indexOf('amapuri://') === 0 && u.baidu.indexOf('baidumap://') === 0 && u.web.indexOf('https://uri.amap.com/navigation') === 0; })());
+  w.openNavSheet('故宫', 39.9163, 116.3972);
+  check('导航选择弹层打开', d.getElementById('sheet-nav').classList.contains('open'));
+  w.closeSheet('sheet-nav');
+
+  /* v1.3.1：定位出发估算（haversine + 分段耗时，均为估算） */
+  check('出发估算：上海→北京按飞机', (() => { const t = w.originEstimateText(31.23, 121.47, '北京'); return t && t.indexOf('飞机') > -1 && t.indexOf('估算') > -1; })());
+  check('出发估算：同城按分钟', (() => { const t = w.originEstimateText(39.90, 116.41, '北京'); return t && t.indexOf('分钟') > -1; })());
+
+  /* v1.3.1：天气回退 CLIMATE（数据文件未就绪时不报错；有 CLIMATE 时用气候参考） */
+  w.CLIMATE = { '北京': { winter: { hi: 2, lo: -8, desc: '干冷晴朗' } } };
+  check('气候参考回退可用', (() => { const c = w.climateFor('北京', '2026-12-20'); return c && c.source === 'climate' && c.desc === '干冷晴朗'; })());
+  check('无 CLIMATE 数据时不报错', (() => { try { return w.climateFor('火星', '2026-12-20') === null; } catch (e) { return false; } })());
+  check('酒店推荐有数据时渲染（HOTELS 已就绪）', w.hotelRecommendHtml('北京').indexOf('酒店推荐') > -1 && w.hotelRecommendHtml('北京').indexOf('参考价') > -1);
+  check('酒店推荐无数据时回退为空', w.hotelRecommendHtml('火星') === '');
+  check('景点详情 photo/guide 两行已渲染', d.getElementById('spot-detail-body').innerHTML.includes('拍照打卡点') && d.getElementById('spot-detail-body').innerHTML.includes('小攻略'));
+  check('定位按钮与想去入口已渲染', !!d.getElementById('btn-pl-locate') && !!d.getElementById('nav-wish'));
 
   /* 多城市规划：西安 + 成都 */
   w.openPlanner();
@@ -161,6 +206,8 @@ function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: tr
   check('旧数据迁移：行程点不丢', (t.stops || []).length === 1 && t.stops[0].place === '兵马俑');
   check('旧数据迁移：记账不丢', (t.expenses || []).length === 1 && t.expenses[0].amount === 120);
   check('旧数据迁移：行李不丢', (t.packing || []).length === 1 && t.packing[0].done === true);
+  check('旧数据迁移：budget 默认空对象', !!t.budget && typeof t.budget === 'object');
+  check('旧数据迁移：wishlist 默认空数组', Array.isArray(w.store.wishlist));
   w.openTrip('old1');
   check('旧行程能正常打开详情页', d.getElementById('view-detail').classList.contains('active'));
   check('旧数据实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));

@@ -11,8 +11,18 @@ var PACK_PRESET = {
   '洗漱': ['牙刷牙膏', '洗面奶', '防晒霜', '纸巾/湿巾'],
   '其他': ['水杯', '常用药品', '零食', '行李牌']
 };
-var COVER_COLORS = ['#ff7a45', '#3b82f6', '#2fbf71', '#8b5cf6', '#ec4899', '#f59e0b'];
+var COVER_COLORS = ['#0d9488', '#3b82f6', '#2fbf71', '#8b5cf6', '#ec4899', '#f59e0b'];
 var COVER_EMOJI = ['✈️', '🚄', '🏖️', '🏔️', '🏯', '🌆'];
+/* ---------- v1.3.1：预算分类 / 天气文案 ---------- */
+var BUDGET_CATS = ['交通', '住宿', '餐饮', '门票', '其他'];
+function mapExpenseCat(cat) {
+  if (cat === '交通') return '交通';
+  if (cat === '住宿') return '住宿';
+  if (cat === '餐饮' || cat === '美食') return '餐饮';
+  if (cat === '门票' || cat === '景点') return '门票';
+  return '其他';
+}
+var WEATHER_TEXT = { 0: '晴', 1: '晴间多云', 2: '多云', 3: '阴', 45: '雾', 48: '雾凇', 51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨', 61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨', 71: '小雪', 73: '中雪', 75: '大雪', 77: '雪粒', 80: '阵雨', 81: '阵雨', 82: '暴雨', 85: '阵雪', 86: '阵雪', 95: '雷阵雨', 96: '雷阵雨伴冰雹', 99: '雷阵雨伴冰雹' };
 
 /* ---------- 城市库见 www/cities.js（tools/gen-cities.js 生成：45 重点城 + 全国地级市 + 主要县城，共 1700+ 地名） ---------- */
 
@@ -84,6 +94,7 @@ function genericSpots(name) {
 function normalizeTrip(t) {
   if (!t) return t;
   t.stops = t.stops || []; t.expenses = t.expenses || []; t.packing = t.packing || [];
+  if (!t.budget || typeof t.budget !== 'object') t.budget = {};
   if (!t.cities || !t.cities.length) {
     /* 兼容老数据：只有 destination 字符串的单城市行程 */
     t.cities = [{ name: t.dest || '未知', days: null }];
@@ -98,11 +109,12 @@ function loadStore() {
       var d = JSON.parse(raw);
       if (d && Array.isArray(d.trips)) {
         d.trips.forEach(normalizeTrip);
+        if (!Array.isArray(d.wishlist)) d.wishlist = [];
         return d;
       }
     }
   } catch (e) { /* 忽略损坏数据 */ }
-  return { trips: [] };
+  return { trips: [], wishlist: [] };
 }
 function saveStore() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (e) { toast('保存失败：存储空间不足'); }
@@ -170,10 +182,40 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { el.style.display = 'none'; }, 2200);
 }
-function openSheet(id) { $(id).classList.add('open'); }
-function closeSheet(id) { $(id).classList.remove('open'); }
+/* v1.3.1 弹层滚动锁定：全局计数，多个弹层叠加时计数归零才解锁背景滚动 */
+var sheetLockCount = 0, sheetSavedScrollY = 0;
+function lockBodyScroll() {
+  if (sheetLockCount === 0) {
+    try { sheetSavedScrollY = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0; } catch (e) { sheetSavedScrollY = 0; }
+    document.body.classList.add('sheet-locked');
+    document.documentElement.classList.add('sheet-locked');
+    try { document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; } catch (e) {}
+  }
+  sheetLockCount++;
+}
+function unlockBodyScroll() {
+  sheetLockCount = Math.max(0, sheetLockCount - 1);
+  if (sheetLockCount === 0) {
+    document.body.classList.remove('sheet-locked');
+    document.documentElement.classList.remove('sheet-locked');
+    try { document.body.style.overflow = ''; document.documentElement.style.overflow = ''; } catch (e) {}
+    try { window.scrollTo(0, sheetSavedScrollY); document.body.scrollTop = sheetSavedScrollY; document.documentElement.scrollTop = sheetSavedScrollY; } catch (e) {}
+  }
+}
+function openSheet(id) {
+  var el = $(id); if (!el) return;
+  if (!el.classList.contains('open')) { el.classList.add('open'); lockBodyScroll(); }
+}
+function closeSheet(id) {
+  var el = $(id); if (!el) return;
+  if (el.classList.contains('open')) { el.classList.remove('open'); unlockBodyScroll(); }
+}
 document.querySelectorAll('.sheet').forEach(function (sh) {
-  sh.addEventListener('click', function (e) { if (e.target === sh) sh.classList.remove('open'); });
+  sh.addEventListener('click', function (e) { if (e.target === sh) closeSheet(sh.id); });
+  /* 遮罩上的 touchmove 不冒泡到背景，防止弹层滚动穿透 */
+  sh.addEventListener('touchmove', function (e) {
+    if (e.target === sh) { try { e.preventDefault(); } catch (err) {} }
+  }, { passive: false });
 });
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -337,7 +379,8 @@ function resetPlanner() {
     pickedFood: {},      /* 城市名 -> 已选美食/打卡名数组 */
     recTab: {},          /* 城市名 -> 当前推荐 Tab */
     guideOpen: {},       /* 城市名 -> 攻略是否展开 */
-    sorted: null
+    sorted: null,
+    myLocation: null  /* v1.3.1：{lat, lng, city, label}，只在本地使用 */
   };
 }
 function plannerCityList() {
@@ -371,7 +414,7 @@ function renderPlanner() {
   $('pl-total').value = plannerTotalDays() ? plannerTotalDays() + '天 ' + planner.start.slice(5) + '→' + plannerEndDate().slice(5) : '0天';
   var tl = $('pl-timeline');
   if (tl) {
-    tl.innerHTML = plannerTimelineHtml();
+    tl.innerHTML = plannerOriginBannerHtml() + plannerTimelineHtml();
     tl.querySelectorAll('[data-tl]').forEach(function (b) {
       b.addEventListener('click', function () {
         var cards = document.querySelectorAll('#pl-city-cards .plan-city');
@@ -411,7 +454,7 @@ function renderPlanner() {
       var info = cityInfo(c.name);
       var days = (c.days && +c.days > 0) ? +c.days : suggestedDays(c.name);
       var extra = cityExtra(c.name);
-      var color = (extra && extra.theme) || '#ff6a3d';
+      var color = (extra && extra.theme) || '#0d9488';
       var genTag = cityIsGeneric(c.name) ? ' <span class="tag generic-tag">通用推荐</span>' : '';
       var parentTag = (info && info.parent) ? ' · 所属' + esc(info.parent) : '';
       var tab = plannerRecTab(c.name);
@@ -479,6 +522,13 @@ function renderPlanner() {
         openSpotDetail(parts[0], parts.slice(1).join('|'));
       });
     });
+    box.querySelectorAll('[data-wish]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var parts = b.getAttribute('data-wish').split('|');
+        toggleWishlist(parts[0], parts.slice(1).join('|'));
+        renderPlanner();
+      });
+    });
   }
   /* 证件提醒 */
   $('pl-permit').style.display = planner.cities.some(function (c) { return cityNeedsPermit(c.name); }) ? 'block' : 'none';
@@ -511,7 +561,9 @@ function plannerSort() {
   planner.cities = res.order.map(function (n) { return byName[n] || { name: n, days: null }; });
   planner.sorted = res;
   renderPlanner();
-  $('pl-sort-result').textContent = '建议顺序：' + res.order.join(' → ') + '，全程直线距离约 ' + res.totalKm + ' 公里（估算）';
+  var originTxt = plannerOriginText();
+  $('pl-sort-result').textContent = '建议顺序：' + res.order.join(' → ') + '，全程直线距离约 ' + res.totalKm + ' 公里（估算）' +
+    (originTxt ? '；' + originTxt : '');
   $('pl-sort-result').style.display = 'block';
   toast('已按距离排好顺序');
 }
@@ -526,6 +578,7 @@ function plannerGenerate() {
   var trip = {
     id: uid(), dest: cities.map(function (c) { return c.name; }).join(' → '),
     cities: cities, origin: (planner.origin || '').trim(),
+    originGeo: planner.myLocation || null, originText: plannerOriginText(),
     start: planner.start, end: plannerEndDate(),
     people: Math.max(1, parseInt(planner.people, 10) || 1),
     color: COVER_COLORS[Math.floor(Math.random() * COVER_COLORS.length)],
@@ -571,6 +624,7 @@ function showView(id) {
   $(id).classList.add('active');
   $('nav-trips').classList.toggle('on', id === 'view-trips');
   $('nav-planner').classList.toggle('on', id === 'view-planner');
+  $('nav-wish').classList.toggle('on', id === 'view-wishlist');
   $('nav-new').classList.toggle('on', id === 'view-detail');
   /* 本 App 的滚动容器是 body（html/body 高度 100% + overflow-x hidden），
      只调 window.scrollTo 在部分机型上不生效，三处都复位才稳 */
@@ -596,6 +650,8 @@ function renderDetail() {
     '<p>' + esc(t.start) + ' → ' + esc(t.end) + ' · ' + days.length + '天 · ' + t.people + '人' +
     (cities.length > 1 ? ' · ' + cities.length + '个城市' : '') +
     (t.origin ? ' · 从' + esc(t.origin) + '出发' : '') + '</p>' +
+    (t.originText ? '<p>📍 ' + esc(t.originText) + '</p>' : '') +
+    '<div style="margin-top:12px"><button class="btn ghost small" id="btn-share-trip" type="button">📤 分享行程海报</button></div>' +
     permitHtml + genHtml +
     '<div class="stat-row">' +
     '<div class="stat"><b>' + stops + '</b><span>行程点</span></div>' +
@@ -608,6 +664,8 @@ function renderDetail() {
   ['plan', 'expense', 'packing', 'tools'].forEach(function (k) {
     $('tab-' + k).style.display = state.tab === k ? 'block' : 'none';
   });
+  var shareBtn = $('btn-share-trip');
+  if (shareBtn) shareBtn.addEventListener('click', shareTripPoster);
   if (state.tab === 'plan') renderPlan(t, days);
   if (state.tab === 'expense') renderExpense(t);
   if (state.tab === 'packing') renderPacking(t);
@@ -630,6 +688,13 @@ function renderPlan(t, days) {
   var stops = (t.stops || []).filter(function (s) { return s.date === state.day; })
     .sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
   var overviewHtml = dayOverviewHtml(stops);
+  var originBannerHtml = (state.day === days[0] && t.originText)
+    ? '<div class="origin-banner">📍 ' + esc(t.originText) + '</div>' : '';
+  var weatherHtml = '';
+  if (dc) {
+    weatherHtml = '<div class="weather-chip" id="day-weather">🌤️ 天气加载中…</div>';
+    loadDayWeather(t, state.day, dc.name);
+  }
   var guideHtml = '';
   var dc0 = dayCityMap(t)[state.day];
   if (dc0) {
@@ -647,6 +712,7 @@ function renderPlan(t, days) {
         (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') +
         '<div class="meta"><span class="tag">交通</span>' +
         '<span class="stop-actions">' +
+        '<button class="mini-btn" data-nav="' + s.id + '" title="导航">🧭</button>' +
         '<button class="mini-btn" data-edit="' + s.id + '">✏️</button>' +
         '<button class="mini-btn" data-delstop="' + s.id + '">🗑️</button>' +
         '</span></div></div>';
@@ -658,6 +724,7 @@ function renderPlan(t, days) {
         '<div class="meta"><span class="tag">' + esc(s.cat) + '</span>' +
         (s.no ? '<span class="train-no">' + esc(s.no) + '</span>' : '') +
         '<span class="stop-actions">' +
+        '<button class="mini-btn" data-nav="' + s.id + '" title="导航">🧭</button>' +
         '<button class="mini-btn" data-edit="' + s.id + '">✏️</button>' +
         '<button class="mini-btn" data-delstop="' + s.id + '">🗑️</button>' +
         '</span></div></div>';
@@ -678,11 +745,12 @@ function renderPlan(t, days) {
         missing.map(function (sp) {
           return '<div class="spot-row"><div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(dc.name) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
             '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
+            '<button class="wish-btn' + (isWishlisted(dc.name, sp[0]) ? ' on' : '') + '" data-wish="' + esc(dc.name) + '|' + esc(sp[0]) + '" type="button">' + (isWishlisted(dc.name, sp[0]) ? '❤️ 已收藏' : '🤍 想去') + '</button>' +
             '<button class="spot-toggle" data-addspot="' + esc(sp[0]) + '" data-addcat="' + esc(sp[3]) + '" data-addnote="' + esc(sp[5] + '（建议游玩约' + sp[4] + '小时）') + '" type="button">＋ 加入</button></div>';
         }).join('') + '</div>';
     }
   }
-  $('timeline').innerHTML = dayCityHtml + overviewHtml + guideHtml + html + recHtml;
+  $('timeline').innerHTML = dayCityHtml + originBannerHtml + weatherHtml + overviewHtml + guideHtml + html + recHtml;
   $('timeline').querySelectorAll('[data-addspot]').forEach(function (b) {
     b.addEventListener('click', function () {
       var lastTime = '09:00';
@@ -716,6 +784,24 @@ function renderPlan(t, days) {
     b.addEventListener('click', function () {
       t.stops = t.stops.filter(function (s) { return s.id !== b.getAttribute('data-delstop'); });
       saveStore(); renderDetail(); toast('已删除');
+    });
+  });
+  $('timeline').querySelectorAll('[data-nav]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var s = (t.stops || []).find(function (x) { return x.id === b.getAttribute('data-nav'); });
+      if (!s) return;
+      var lat = s.lat, lng = s.lng;
+      var destName = s.place;
+      if (s.seg && destName.indexOf(' → ') > -1) destName = destName.split(' → ')[1];
+      if ((!lat || !lng) && s.city) { var ci = cityInfo(s.city); if (ci) { lat = ci.lat; lng = ci.lng; } }
+      openNavSheet(destName, lat, lng);
+    });
+  });
+  $('timeline').querySelectorAll('[data-wish]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var parts = b.getAttribute('data-wish').split('|');
+      toggleWishlist(parts[0], parts.slice(1).join('|'));
+      renderDetail();
     });
   });
 }
@@ -760,6 +846,7 @@ function saveStop() {
 
 /* ---------- 记账页签 ---------- */
 function renderExpense(t) {
+  renderBudget(t);
   var list = t.expenses || [];
   var total = list.reduce(function (s, e) { return s + (+e.amount || 0); }, 0);
   var days = Math.max(1, tripDays(t));
@@ -916,6 +1003,16 @@ function aiGenerate(opts) {
   var cities = tripCityList(t);
   var TIMES = ['09:00', '11:00', '13:30', '16:00'];
   var stops = [];
+  /* v1.3.1：定位出发段放在行程开头 */
+  if (t.originGeo && cities.length && days.length) {
+    var est0 = originEstimateText(t.originGeo.lat, t.originGeo.lng, cities[0].name);
+    stops.push({
+      id: uid(), date: days[0], time: '06:00',
+      place: '我的位置 → ' + cities[0].name,
+      cat: '交通', no: '', note: (est0 || '从我的位置出发') + '（估算）',
+      city: cities[0].name, seg: true
+    });
+  }
   var dayIdx = 0;
   cities.forEach(function (c, ci) {
     var info = cityInfo(c.name);
@@ -1138,6 +1235,12 @@ function bind() {
   $('pl-city-search').addEventListener('input', renderPlanner);
   $('btn-pl-sort').addEventListener('click', plannerSort);
   $('btn-pl-generate').addEventListener('click', plannerGenerate);
+  $('btn-pl-locate').addEventListener('click', locateMe);
+  $('nav-wish').addEventListener('click', function () { showView('view-wishlist'); renderWishlist(); });
+  $('btn-nav-amap').addEventListener('click', function () { openNavApp('amap'); });
+  $('btn-nav-baidu').addEventListener('click', function () { openNavApp('baidu'); });
+  $('btn-nav-web').addEventListener('click', function () { openNavApp('web'); });
+  $('btn-nav-cancel').addEventListener('click', function () { closeSheet('sheet-nav'); });
 
   $('btn-trip-cancel').addEventListener('click', function () { closeSheet('sheet-trip'); });
   $('btn-trip-save').addEventListener('click', saveTrip);
@@ -1229,7 +1332,7 @@ function plannerTimelineHtml() {
   var html = '<div class="tl-track">';
   list.forEach(function (c, i) {
     var extra = cityExtra(c.name);
-    var color = (extra && extra.theme) || '#ff6a3d';
+    var color = (extra && extra.theme) || '#0d9488';
     var gen = cityIsGeneric(c.name) ? '<span class="tag generic-tag">通用推荐</span>' : '';
     html += '<div class="tl-city" style="--city-color:' + color + '">' +
       '<div class="tl-dot">' + (i + 1) + '</div>' +
@@ -1280,9 +1383,11 @@ function plannerRecBody(city) {
   var picked = planner.picked[city];
   return spots.map(function (sp) {
     var on = !picked || picked.indexOf(sp[0]) > -1;
+    var wished = isWishlisted(city, sp[0]);
     return '<div class="spot-row">' +
       '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(city) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
       '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
+      '<button class="wish-btn' + (wished ? ' on' : '') + '" data-wish="' + esc(city) + '|' + esc(sp[0]) + '" type="button">' + (wished ? '❤️' : '🤍') + '</button>' +
       '<button class="spot-toggle' + (on ? ' on' : '') + '" data-city="' + esc(city) + '" data-spot="' + esc(sp[0]) + '" type="button">' + (on ? '✓ 已选' : '＋ 加入') + '</button></div>';
   }).join('');
 }
@@ -1311,6 +1416,7 @@ function cityGuideHtml(city) {
     '<h5>📸 打卡地</h5><ul>' + cks + '</ul>' +
     '<h5>🍜 必吃美食</h5><ul>' + foods + '</ul>' +
     '<h5>🏨 住宿建议</h5><ul>' + stay + '</ul>' +
+    hotelRecommendHtml(city) +
     '<h5>🚗 交通</h5><p>' + esc(extra.transport) + '</p>' +
     '<h5>🗺️ 逐日攻略</h5><ul>' + guide + '</ul>' +
     '<p class="hint">攻略为本地整理的基础信息，门票与开放时间以现场为准，临行前请复核。</p></div>';
@@ -1328,7 +1434,10 @@ function openSpotDetail(city, spotName) {
       '<div class="sd-row"><b>🎫 门票参考</b><p>' + esc(d.ticket) + '（参考价，非实时票价，以现场为准）</p></div>' +
       '<div class="sd-row"><b>📝 预约须知</b><p>' + esc(d.book) + '</p></div>' +
       '<div class="sd-row"><b>⚠️ 避坑提醒</b><p>' + esc(d.pitfall) + '</p></div>' +
-      '<div class="sd-row"><b>🌅 最佳游览时间</b><p>' + esc(d.best) + '</p></div></div>' +
+      '<div class="sd-row"><b>🌅 最佳游览时间</b><p>' + esc(d.best) + '</p></div>' +
+      (d.photo ? '<div class="sd-row"><b>📸 拍照打卡点</b><p>' + esc(d.photo) + '</p></div>' : '') +
+      (d.guide ? '<div class="sd-row"><b>💡 小攻略</b><p>' + esc(d.guide) + '</p></div>' : '') +
+      '</div>' +
       '<p class="hint">信息核验日期：2026-12-07。门票与开放时间可能调整，临行前请复核。</p>';
   } else {
     body = '<div class="sd-rows">' +
@@ -1340,8 +1449,21 @@ function openSpotDetail(city, spotName) {
       '<p class="hint">该地点暂无手写详情，以上为通用提示。</p>';
   }
   if (sp) body = '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' + body;
+  body += '<div class="btn-row"><button class="btn ghost small" id="btn-spot-nav" type="button">🧭 导航</button>' +
+    '<button class="btn ghost small" id="btn-spot-wish" type="button">' + (isWishlisted(city, spotName) ? '❤️ 已收藏' : '🤍 想去') + '</button></div>';
   $('spot-detail-title').textContent = title;
   $('spot-detail-body').innerHTML = body;
+  var navBtn = $('btn-spot-nav');
+  if (navBtn) navBtn.addEventListener('click', function () {
+    var lat = sp ? sp[1] : null, lng = sp ? sp[2] : null;
+    if ((!lat || !lng)) { var ci = cityInfo(city); if (ci) { lat = ci.lat; lng = ci.lng; } }
+    openNavSheet(spotName, lat, lng);
+  });
+  var wishBtn = $('btn-spot-wish');
+  if (wishBtn) wishBtn.addEventListener('click', function () {
+    toggleWishlist(city, spotName);
+    wishBtn.textContent = isWishlisted(city, spotName) ? '❤️ 已收藏' : '🤍 想去';
+  });
   openSheet('sheet-spot');
 }
 /* 当日一句话概览：主题 + 核心点 + 首末时间（RESEARCH 结论 2） */
@@ -1456,6 +1578,404 @@ function renderAiResult() {
     state.tab = 'tools'; renderDetail(); renderAiResult();
     toast('已按距离重排并重新生成');
   });
+}
+
+
+/* ---------- v1.3.1：定位出发规划（位置只在本地使用，不上传） ---------- */
+function getPosition() {
+  return new Promise(function (resolve, reject) {
+    function tryBrowser() {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); },
+            function (err) { reject(err || new Error('geolocation denied')); },
+            { timeout: 10000, maximumAge: 60000 });
+        } else reject(new Error('no geolocation'));
+      } catch (e) { reject(e); }
+    }
+    try {
+      var C = window.Capacitor, G = C && C.Plugins && C.Plugins.Geolocation;
+      if (G && G.getCurrentPosition) {
+        var pr = G.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+        if (pr && pr.then) pr.then(function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); }).catch(function () { tryBrowser(); });
+        else tryBrowser();
+        return;
+      }
+    } catch (e) { /* 降级到浏览器定位 */ }
+    tryBrowser();
+  });
+}
+function fetchJsonSafe(url) {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  return fetch(url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+}
+/* 当前位置到第一站城市的耗时估算：同城驾车/地铁；≤300km 高铁 250km/h；>300km 飞机 800km/h + 2 小时 */
+function originEstimateText(lat, lng, firstCity) {
+  var info = cityInfo(firstCity);
+  if (!info || !info.lat || !info.lng) return null;
+  var km = haversineKm(lat, lng, info.lat, info.lng);
+  if (km < 50) return '距' + firstCity + '约' + km.toFixed(0) + '公里，同城约' + Math.round(km / 30 * 60 + 10) + '分钟（估算）';
+  if (km <= 300) return '距' + firstCity + '约' + Math.round(km) + '公里，高铁约' + (km / 250).toFixed(1) + '小时（估算）';
+  return '距' + firstCity + '约' + Math.round(km) + '公里，飞机约' + (km / 800 + 2).toFixed(1) + '小时（含机场耗时，估算）';
+}
+function plannerOriginText() {
+  if (!planner || !planner.myLocation || !planner.cities.length) return '';
+  var first = planner.cities[0].name;
+  var est = originEstimateText(planner.myLocation.lat, planner.myLocation.lng, first);
+  return '从我的位置出发（' + planner.myLocation.label + '）→ ' + first + (est ? '：' + est : '');
+}
+function plannerOriginBannerHtml() {
+  var txt = plannerOriginText();
+  if (!txt) return '';
+  return '<div class="origin-banner">📍 ' + esc(txt) + '</div>';
+}
+function locateMe() {
+  if (!planner) return;
+  var statusEl = $('pl-loc-status');
+  if (statusEl) statusEl.textContent = '📍 正在定位…';
+  getPosition().then(function (pos) {
+    var label = pos.lat.toFixed(4) + ', ' + pos.lng.toFixed(4);
+    planner.myLocation = { lat: pos.lat, lng: pos.lng, city: '', label: label };
+    /* 免费免 key 的 BigDataCloud 客户端反向地理编码；失败则只显示经纬度 */
+    fetchJsonSafe('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + pos.lat + '&longitude=' + pos.lng + '&localityLanguage=zh')
+      .then(function (j) {
+        var city = (j && (j.city || j.locality || '')) || '';
+        if (city) {
+          planner.myLocation.city = city;
+          planner.myLocation.label = city;
+          planner.origin = city;
+          var inp = $('pl-origin'); if (inp) inp.value = city;
+          if (statusEl) statusEl.textContent = '📍 已定位到' + city + '，出发城市已自动填入；到第一站的路程见上方时间轴（估算）。';
+        } else if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），未能解析出城市名，请手动选择出发城市。';
+      })
+      .catch(function () {
+        if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），城市解析失败，请手动选择出发城市。';
+      })
+      .then(function () { renderPlanner(); });
+    if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），正在解析城市名…';
+    renderPlanner();
+  }).catch(function () {
+    if (statusEl) statusEl.textContent = '定位失败或未授权，已回退到手动输入：请在上方填写出发城市。';
+    toast('定位失败，请手动输入出发城市');
+  });
+}
+
+/* ---------- v1.3.1：目的地天气（Open-Meteo 免费免 key；失败回退 CLIMATE 气候参考） ---------- */
+var weatherCache = {};
+function seasonOf(dateStr) {
+  var m = parseInt(String(dateStr).slice(5, 7), 10);
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  if (m >= 9 && m <= 11) return 'autumn';
+  return 'winter';
+}
+function climateFor(city, dateStr) {
+  try {
+    if (typeof CLIMATE !== 'undefined' && CLIMATE && CLIMATE[city]) {
+      var c = CLIMATE[city][seasonOf(dateStr)];
+      if (c) return { hi: c.hi, lo: c.lo, desc: c.desc, source: 'climate' };
+    }
+  } catch (e) { /* 数据文件未就绪时静默降级 */ }
+  return null;
+}
+function loadDayWeather(trip, dateStr, cityName) {
+  var key = cityName + '|' + dateStr;
+  function paint(w) {
+    var el = $('day-weather');
+    if (!el) return;
+    if (!w) { el.innerHTML = '🌤️ 天气暂不可用'; return; }
+    var hi = (w.hi == null ? '—' : Math.round(w.hi) + '°');
+    var lo = (w.lo == null ? '—' : Math.round(w.lo) + '°');
+    if (w.source === 'live') {
+      el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天 ' + hi + ' / 夜间 ' + lo +
+        ' <span class="wx-src">来源 Open-Meteo · 更新 ' + esc(w.updated || '') + '</span>';
+    } else {
+      el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天约 ' + hi + ' / 夜间约 ' + lo +
+        ' <span class="wx-src">气候参考，非实时预报</span>';
+    }
+  }
+  if (weatherCache[key]) { paint(weatherCache[key]); return Promise.resolve(weatherCache[key]); }
+  var info = cityInfo(cityName);
+  function withCoords(lat, lng) {
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+      '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&start_date=' + dateStr + '&end_date=' + dateStr;
+    return fetchJsonSafe(url).then(function (j) {
+      var d = j && j.daily;
+      if (!d || !d.time || !d.time.length || d.temperature_2m_max[0] == null) throw new Error('no forecast');
+      var now = new Date();
+      var upd = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
+        (now.getHours() < 10 ? '0' : '') + now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+      var w = { hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], desc: WEATHER_TEXT[d.weather_code[0]] || '多云', source: 'live', updated: upd };
+      weatherCache[key] = w; return w;
+    });
+  }
+  var p;
+  if (info && info.lat && info.lng) p = withCoords(info.lat, info.lng);
+  else {
+    p = fetchJsonSafe('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityName) + '&count=1&language=zh&format=json')
+      .then(function (j) {
+        var r = j && j.results && j.results[0];
+        if (!r) throw new Error('no geo');
+        return withCoords(r.latitude, r.longitude);
+      });
+  }
+  return p.catch(function () { return climateFor(cityName, dateStr); })
+    .then(function (w) { if (w) weatherCache[key] = w; paint(w); return w; })
+    .catch(function () { paint(null); return null; });
+}
+
+/* ---------- v1.3.1：一键导航（优先高德；未安装时用网页版；不内嵌地图） ---------- */
+function navUrls(lat, lng, name) {
+  var n = encodeURIComponent(name || '目的地');
+  return {
+    amap: 'amapuri://route/plan/?dlat=' + lat + '&dlon=' + lng + '&dname=' + n,
+    baidu: 'baidumap://map/direction?destination=' + lat + ',' + lng + '|name:' + n,
+    web: 'https://uri.amap.com/navigation?to=' + lng + ',' + lat + ',' + n,
+    webSearch: 'https://uri.amap.com/search?keyword=' + n
+  };
+}
+function openNavSheet(name, lat, lng) {
+  state.navTarget = { name: name || '目的地', lat: lat, lng: lng };
+  $('nav-target-name').textContent = name || '目的地';
+  $('nav-target-coord').textContent = (lat && lng)
+    ? '经纬度 ' + Number(lat).toFixed(4) + ', ' + Number(lng).toFixed(4)
+    : '无精确坐标，将按名称搜索';
+  openSheet('sheet-nav');
+}
+function openNavApp(which) {
+  var t = state.navTarget; if (!t) { closeSheet('sheet-nav'); return; }
+  var u = navUrls(t.lat, t.lng, t.name);
+  try {
+    if (which === 'web' || !t.lat || !t.lng) {
+      window.open(t.lat ? u.web : u.webSearch, '_blank');
+    } else if (which === 'baidu') {
+      window.location.href = u.baidu;
+    } else {
+      window.location.href = u.amap;
+    }
+  } catch (e) { try { window.open(u.web, '_blank'); } catch (e2) {} }
+  closeSheet('sheet-nav');
+}
+
+/* ---------- v1.3.1：预算管家 ---------- */
+function renderBudget(t) {
+  var box = $('budget-box'); if (!box) return;
+  var b = t.budget || {};
+  var actual = {};
+  (t.expenses || []).forEach(function (e) {
+    var c = mapExpenseCat(e.cat);
+    actual[c] = (actual[c] || 0) + (+e.amount || 0);
+  });
+  var totalB = 0, totalA = 0;
+  var rows = BUDGET_CATS.map(function (c, i) {
+    var bv = +b[c] || 0, av = actual[c] || 0;
+    totalB += bv; totalA += av;
+    var diff = bv - av;
+    var diffHtml = bv > 0
+      ? (diff >= 0 ? '<span class="under">结余 ' + money(diff) + '</span>' : '<span class="over">超支 ' + money(-diff) + '</span>')
+      : '<span style="color:var(--muted)">未设预算</span>';
+    return '<div class="budget-row"><span>' + esc(c) + ' · 预算 ' + money(bv) + ' / 实际 ' + money(av) + '</span>' + diffHtml + '</div>';
+  }).join('');
+  var totalDiff = totalB - totalA;
+  box.innerHTML = '<h3>💰 预算管家</h3>' +
+    '<div class="budget-grid">' + BUDGET_CATS.map(function (c, i) {
+      return '<div class="field"><label>' + esc(c) + '预算（元）</label>' +
+        '<input id="budget-' + i + '" type="number" min="0" step="1" inputmode="decimal" placeholder="不填为不限" value="' + (b[c] ? esc(b[c]) : '') + '"></div>';
+    }).join('') + '</div>' +
+    '<button class="btn ghost small" id="btn-budget-save" type="button">保存预算</button>' +
+    '<div style="margin-top:10px">' + rows +
+    '<div class="budget-row"><span><b>总计</b> · 预算 ' + money(totalB) + ' / 实际 ' + money(totalA) + '</span>' +
+    (totalB > 0 ? (totalDiff >= 0 ? '<span class="under">结余 ' + money(totalDiff) + '</span>' : '<span class="over">超支 ' + money(-totalDiff) + '</span>') : '<span style="color:var(--muted)">未设预算</span>') +
+    '</div></div>' +
+    '<p class="hint" style="font-size:12px;color:var(--muted);margin-top:8px">记账分类自动对应：餐饮/美食→餐饮，门票/景点→门票，其余归入其他。</p>';
+  var sb = $('btn-budget-save');
+  if (sb) sb.addEventListener('click', saveBudget);
+}
+function saveBudget() {
+  var t = getTrip(state.tripId); if (!t) return;
+  t.budget = t.budget || {};
+  BUDGET_CATS.forEach(function (c, i) {
+    var el = $('budget-' + i);
+    var v = el ? parseFloat(el.value) : NaN;
+    if (!isNaN(v) && v > 0) t.budget[c] = v; else delete t.budget[c];
+  });
+  saveStore(); renderDetail(); toast('预算已保存');
+}
+
+/* ---------- v1.3.1：想去清单 ---------- */
+function ensureWishlist() {
+  if (!Array.isArray(store.wishlist)) store.wishlist = [];
+  return store.wishlist;
+}
+function isWishlisted(city, spot) {
+  return ensureWishlist().some(function (w) { return w.city === city && w.spot === spot; });
+}
+function toggleWishlist(city, spot) {
+  var list = ensureWishlist();
+  var i = -1;
+  list.forEach(function (w, idx) { if (w.city === city && w.spot === spot) i = idx; });
+  if (i > -1) { list.splice(i, 1); toast('已取消收藏'); }
+  else { list.push({ city: city, spot: spot }); toast('已加入想去清单 ❤️'); }
+  saveStore();
+}
+function renderWishlist() {
+  var list = ensureWishlist();
+  var box = $('wish-list'); if (!box) return;
+  $('wish-empty').style.display = list.length ? 'none' : 'block';
+  if (!store.trips.length) {
+    box.innerHTML = list.map(function (w) {
+      return '<div class="wish-row"><div class="info"><b>' + esc(w.spot) + '</b><span>' + esc(w.city) + '</span></div>' +
+        '<span style="font-size:12px;color:var(--muted)">先创建一趟旅行，再加入行程</span>' +
+        '<button class="mini-btn" data-unwish="' + esc(w.city) + '|' + esc(w.spot) + '">🗑️</button></div>';
+    }).join('');
+  } else {
+    box.innerHTML = list.map(function (w) {
+      var opts = store.trips.map(function (tr) {
+        return '<option value="' + tr.id + '">' + esc(tripDest(tr)) + '（' + esc(tr.start) + '）</option>';
+      }).join('');
+      return '<div class="wish-row"><div class="info"><b>' + esc(w.spot) + '</b><span>' + esc(w.city) + '</span></div>' +
+        '<select data-wishtrip="' + esc(w.city) + '|' + esc(w.spot) + '">' + opts + '</select>' +
+        '<button class="btn small" data-addwish="' + esc(w.city) + '|' + esc(w.spot) + '" type="button">加入行程</button>' +
+        '<button class="mini-btn" data-unwish="' + esc(w.city) + '|' + esc(w.spot) + '">🗑️</button></div>';
+    }).join('');
+  }
+  box.querySelectorAll('[data-addwish]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parts = btn.getAttribute('data-addwish').split('|');
+      var city = parts[0], spot = parts.slice(1).join('|');
+      var sel = box.querySelector('[data-wishtrip="' + btn.getAttribute('data-addwish').replace(/"/g, '&quot;') + '"]');
+      var tripId = sel ? sel.value : null;
+      if (tripId) addWishlistToTrip(tripId, city, spot);
+    });
+  });
+  box.querySelectorAll('[data-unwish]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var parts = btn.getAttribute('data-unwish').split('|');
+      toggleWishlist(parts[0], parts.slice(1).join('|'));
+      renderWishlist();
+    });
+  });
+}
+function addWishlistToTrip(tripId, city, spot) {
+  var t = getTrip(tripId); if (!t) return;
+  var days = dayList(t);
+  var cmap = dayCityMap(t);
+  var date = days[0];
+  Object.keys(cmap).forEach(function (d) { if (cmap[d].name === city && date === days[0]) date = d; });
+  var info = cityInfo(city);
+  var sp = info ? info.spots.filter(function (x) { return x[0] === spot; })[0] : null;
+  t.stops = t.stops || [];
+  t.stops.push({
+    id: uid(), date: date, time: '09:00', place: spot, cat: (sp && sp[3]) || '景点',
+    no: '', note: (sp ? sp[5] : '') || '来自想去清单', city: city,
+    lat: sp ? sp[1] : null, lng: sp ? sp[2] : null
+  });
+  saveStore();
+  toast('已加入「' + tripDest(t) + '」');
+}
+
+/* ---------- v1.3.1：酒店推荐（HOTELS 数据同事在 gen-cities.js 里加；无数据回退原有 stay） ---------- */
+function hotelRecommendHtml(city) {
+  try {
+    if (typeof HOTELS !== 'undefined' && HOTELS && HOTELS[city] && HOTELS[city].list && HOTELS[city].list.length) {
+      var h = HOTELS[city];
+      var items = h.list.map(function (it) {
+        return '<li><b>' + esc(it.name) + '</b>' + (it.area ? '（' + esc(it.area) + '）' : '') +
+          (it.price ? ' · 参考价约¥' + esc(it.price) + '/晚（参考价，非实时房价，核验日期 2026-12-07）' : '') + '</li>';
+      }).join('');
+      return '<h5>🏨 酒店推荐</h5>' +
+        (h.area ? '<p>建议住在' + esc(h.area) + '一带：</p>' : '') + '<ul>' + items + '</ul>';
+    }
+  } catch (e) { /* 数据未就绪时回退 */ }
+  return '';
+}
+
+/* ---------- v1.3.1：分享行程海报（Canvas 绘制；优先 Capacitor Filesystem + Share，失败回退下载） ---------- */
+function shareTripPoster() {
+  var t = getTrip(state.tripId); if (!t) return;
+  var canvas;
+  try { canvas = document.createElement('canvas'); } catch (e) { toast('当前环境不支持生成海报'); return; }
+  canvas.width = 720; canvas.height = 1080;
+  var ctx;
+  try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+  if (!ctx) { toast('当前环境不支持生成海报'); return; }
+  var grad = ctx.createLinearGradient(0, 0, 720, 340);
+  grad.addColorStop(0, '#0d9488'); grad.addColorStop(1, '#14b8a6');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 720, 340);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 44px sans-serif';
+  wrapText(ctx, tripDest(t), 48, 120, 624, 54);
+  ctx.font = '30px sans-serif';
+  ctx.fillText(t.start + ' → ' + t.end + ' · ' + tripDays(t) + '天 · ' + t.people + '人', 48, 200);
+  ctx.font = '28px sans-serif';
+  ctx.fillText('🧭 ' + tripCityList(t).map(function (c) { return c.name; }).join(' → '), 48, 250);
+  ctx.fillStyle = '#0f766e';
+  ctx.fillRect(0, 340, 720, 740);
+  ctx.fillStyle = '#ffffff';
+  var days = dayList(t);
+  var y = 420;
+  ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('每日亮点', 48, y); y += 30;
+  days.slice(0, 5).forEach(function (d, i) {
+    var list = (t.stops || []).filter(function (s) { return s.date === d && !s.seg; }).map(function (s) { return s.place; });
+    var line = 'D' + (i + 1) + ' ' + d.slice(5) + ' · ' + (list.slice(0, 3).join('、') || '自由活动');
+    ctx.font = '26px sans-serif';
+    ctx.fillStyle = '#e6f7f4';
+    wrapText(ctx, line, 48, y + 28, 624, 34);
+    y += 62;
+    ctx.fillStyle = '#ffffff';
+  });
+  if (days.length > 5) { ctx.font = '26px sans-serif'; ctx.fillStyle = '#e6f7f4'; ctx.fillText('……共 ' + days.length + ' 天，详见 App', 48, y + 28); }
+  ctx.font = '24px sans-serif';
+  ctx.fillStyle = '#bfe8e2';
+  ctx.fillText('旅行行程规划 · 行程为本地推荐参考，出行前请复核', 48, 1020);
+  function fallbackDownload() {
+    try {
+      var url = canvas.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url; a.download = (tripDest(t) || '行程') + '-海报.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('海报已下载');
+    } catch (e) {
+      try { window.open(canvas.toDataURL('image/png'), '_blank'); } catch (e2) { toast('海报生成失败'); }
+    }
+  }
+  try {
+    var C = window.Capacitor, FS = C && C.Plugins && C.Plugins.Filesystem, SH = C && C.Plugins && C.Plugins.Share;
+    if (FS && SH && FS.writeFile && SH.share && canvas.toBlob) {
+      canvas.toBlob(function (blob) {
+        if (!blob) { fallbackDownload(); return; }
+        try {
+          var reader = new FileReader();
+          reader.onloadend = function () {
+            var base64 = String(reader.result || '').split(',')[1];
+            if (!base64) { fallbackDownload(); return; }
+            var wp = FS.writeFile({ path: 'trip-poster.png', data: base64, directory: 'CACHE' });
+            if (wp && wp.then) wp.then(function (r) {
+              var sp = SH.share({ title: '分享行程', text: tripDest(t) + ' ' + t.start + ' → ' + t.end, url: r.uri, dialogTitle: '分享行程海报' });
+              if (sp && sp.catch) sp.catch(function () { fallbackDownload(); });
+            }).catch(function () { fallbackDownload(); });
+            else fallbackDownload();
+          };
+          reader.readAsDataURL(blob);
+        } catch (e) { fallbackDownload(); }
+      });
+      return;
+    }
+  } catch (e) { /* 降级下载 */ }
+  fallbackDownload();
+}
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  var chars = String(text).split('');
+  var line = '';
+  var yy = y;
+  chars.forEach(function (ch) {
+    var test = line + ch;
+    if (ctx.measureText(test).width > maxWidth && line) { ctx.fillText(line, x, yy); line = ch; yy += lineHeight; }
+    else line = test;
+  });
+  if (line) ctx.fillText(line, x, yy);
 }
 
 /* ---------- 启动 ---------- */

@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#ff7a45">
+<meta name="theme-color" content="#0d9488">
 <title>旅行行程规划</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23ff6a3d'/%3E%3Cpath d='M24 7 L29.5 24 L24 41 L18.5 24 Z' fill='%23fff'/%3E%3Cpath d='M7 24 L24 18.5 L41 24 L24 29.5 Z' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='24' cy='24' r='4.2' fill='%23ff6a3d'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%230d9488'/%3E%3Cpath d='M24 7 L29.5 24 L24 41 L18.5 24 Z' fill='%23fff'/%3E%3Cpath d='M7 24 L24 18.5 L41 24 L24 29.5 Z' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='24' cy='24' r='4.2' fill='%230d9488'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="app">
   <header>
-    <span class="logo-svg" aria-label="旅行行程规划"><svg viewBox="0 0 48 48" width="38" height="38"><rect width="48" height="48" rx="13" fill="#ff6a3d"/><path d="M24 7 L29.5 24 L24 41 L18.5 24 Z" fill="#fff"/><path d="M7 24 L24 18.5 L41 24 L24 29.5 Z" fill="#fff" opacity=".85"/><circle cx="24" cy="24" r="4.2" fill="#ff6a3d"/></svg></span>
+    <span class="logo-svg" aria-label="旅行行程规划"><svg viewBox="0 0 48 48" width="38" height="38"><rect width="48" height="48" rx="13" fill="#0d9488"/><path d="M24 7 L29.5 24 L24 41 L18.5 24 Z" fill="#fff"/><path d="M7 24 L24 18.5 L41 24 L24 29.5 Z" fill="#fff" opacity=".85"/><circle cx="24" cy="24" r="4.2" fill="#0d9488"/></svg></span>
     <div>
       <h1>旅行行程规划</h1>
       <p>你的旅行搭子 · 行程 / 记账 / 行李</p>
@@ -39,6 +39,19 @@
       <button class="btn block" id="btn-new-trip-2">＋ 新建旅行</button>
     </section>
 
+    <!-- 想去清单 -->
+    <section id="view-wishlist" class="view">
+      <div class="planner-head">
+        <h2>❤️ 想去清单</h2>
+        <p>收藏的景点和打卡点都在这里，选一个行程就能一键加进去</p>
+      </div>
+      <div id="wish-list"></div>
+      <div id="wish-empty" class="empty" style="display:none">
+        <span class="big">❤️</span>
+        还没有收藏<br>在城市推荐或景点详情里点「❤️ 想去」收藏
+      </div>
+    </section>
+
     <!-- 多城市规划（独立页：选城市 → 定天数 → 排顺序 → 生成） -->
     <section id="view-planner" class="view">
       <div class="planner-head">
@@ -60,6 +73,8 @@
             <input id="pl-start" type="date">
           </div>
         </div>
+        <button class="btn ghost small" id="btn-pl-locate" type="button">📍 定位我的位置</button>
+        <p class="loc-status" id="pl-loc-status">点定位后自动填入你所在的城市，并估算到第一站的路程用时；位置只在本地使用，不会上传。</p>
         <div class="field-row">
           <div class="field">
             <label>人数</label>
@@ -136,6 +151,7 @@
 
       <!-- 记账页签 -->
       <div id="tab-expense" style="display:none">
+        <div class="budget-box" id="budget-box"></div>
         <div class="expense-total" id="expense-total"></div>
         <div class="breakdown" id="expense-breakdown"></div>
         <div id="expense-list"></div>
@@ -226,6 +242,7 @@
     <div class="inner">
       <button class="nav-btn on" id="nav-trips">🧳<span>我的旅行</span></button>
       <button class="nav-btn" id="nav-planner">🧭<span>多城市规划</span></button>
+      <button class="nav-btn" id="nav-wish">❤️<span>想去</span></button>
       <button class="nav-btn" id="nav-new">＋<span>新建旅行</span></button>
     </div>
   </nav>
@@ -428,6 +445,24 @@
     <div class="btn-row">
       <button class="btn ghost" id="btn-quiz-cancel">取消</button>
       <button class="btn" id="btn-quiz-submit">生成行程</button>
+    </div>
+  </div>
+</div>
+
+<!-- 导航选择弹层 -->
+<div class="sheet" id="sheet-nav">
+  <div class="sheet-body">
+    <h2>🧭 导航去这里</h2>
+    <p class="hint" id="nav-target-name" style="font-size:15px;font-weight:700;color:var(--ink)"></p>
+    <p class="hint" id="nav-target-coord"></p>
+    <div class="btn-row" style="flex-direction:column">
+      <button class="btn block" id="btn-nav-amap" type="button">高德地图导航</button>
+      <button class="btn ghost block" id="btn-nav-baidu" type="button">百度地图导航</button>
+      <button class="btn ghost block" id="btn-nav-web" type="button">网页版地图（未安装 App 时用这个）</button>
+    </div>
+    <p class="hint">点高德 / 百度会尝试打开对应 App；若未安装，请点网页版地图。本应用不内嵌地图。</p>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-nav-cancel">取消</button>
     </div>
   </div>
 </div>
