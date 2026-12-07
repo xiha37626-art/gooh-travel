@@ -6,3 +6,4 @@ android/*.iml
 *.apk
 .DS_Store
 apk/
+tests/shots/

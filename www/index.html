@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#ff7a45">
 <title>旅行行程规划</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23ff6a3d'/%3E%3Cpath d='M24 7 L29.5 24 L24 41 L18.5 24 Z' fill='%23fff'/%3E%3Cpath d='M7 24 L24 18.5 L41 24 L24 29.5 Z' fill='%23fff' opacity='.85'/%3E%3Ccircle cx='24' cy='24' r='4.2' fill='%23ff6a3d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div id="app">
   <header>
-    <span class="logo">🐶</span>
+    <span class="logo-svg" aria-label="旅行行程规划"><svg viewBox="0 0 48 48" width="38" height="38"><rect width="48" height="48" rx="13" fill="#ff6a3d"/><path d="M24 7 L29.5 24 L24 41 L18.5 24 Z" fill="#fff"/><path d="M7 24 L24 18.5 L41 24 L24 29.5 Z" fill="#fff" opacity=".85"/><circle cx="24" cy="24" r="4.2" fill="#ff6a3d"/></svg></span>
     <div>
       <h1>旅行行程规划</h1>
       <p>你的旅行搭子 · 行程 / 记账 / 行李</p>
@@ -45,6 +46,7 @@
         <h2>🧭 多城市规划</h2>
         <p>一步一步来：选城市、定天数、排顺序、生成行程</p>
       </div>
+      <div class="pl-timeline-wrap" id="pl-timeline"></div>
 
       <div class="step-card">
         <div class="step-title"><span class="step-num">1</span>出发信息</div>
@@ -73,11 +75,11 @@
       <div class="step-card">
         <div class="step-title"><span class="step-num">2</span>选城市、定天数</div>
         <div class="field">
-          <input id="pl-city-search" placeholder="🔍 搜索城市，如 北京 / 西安…" maxlength="20">
+          <input id="pl-city-search" placeholder="🔍 搜索城市：汉字 / 拼音 / 首字母，如 北京 / beijing / bj / 乌镇" maxlength="20">
         </div>
         <div class="city-chips" id="pl-city-chips"></div>
         <div id="pl-city-cards"></div>
-        <p class="hint">点城市加入行程；每个城市卡片上直接显示推荐地点和建议天数，点「＋加入 / ✓ 已选」挑要去的地方。</p>
+        <p class="hint">点城市加入行程；每个城市卡片上有景点 / 美食 / 打卡三个推荐 Tab，点「＋加入 / ✓ 已选」挑要去的地方，点地点名可看开放时间、预约、避坑等详情；「城市攻略」里有住宿、交通和逐日安排。</p>
       </div>
 
       <div class="step-card">
@@ -158,10 +160,11 @@
 
       <!-- 智能工具页签 -->
       <div id="tab-tools" style="display:none">
+        <div id="ai-result"></div>
         <div class="tool-card">
-          <h3>🤖 AI 生成行程</h3>
-          <p>按城市顺序生成每天行程，城市之间自动加上交通段，景点之间给出地铁 / 打车用时（均为估算），生成后可以逐条改。</p>
-          <div class="hint">本地模板生成，不联网、不调用任何服务器，只做行程骨架参考。含香港 / 澳门时请先确认港澳通行证及签注有效。</div>
+          <h3>🤖 智能推荐行程</h3>
+          <p>先回答 4 个问题（人数、天数、预算、节奏），再按城市顺序生成每天行程：城市之间自动加上交通段，景点之间给出地铁 / 打车用时（均为估算），生成后给概览 + 每日行程 + 预算表，生成后可以逐条改。</p>
+          <div class="hint">本地智能推荐引擎生成，不联网、不调用任何在线大模型，只做行程骨架参考。含香港 / 澳门时请先确认港澳通行证及签注有效。</div>
           <div class="field-row">
             <div class="field">
               <label>节奏</label>
@@ -180,7 +183,7 @@
               </select>
             </div>
           </div>
-          <button class="btn block" id="btn-ai-generate">🤖 生成本趟行程</button>
+          <button class="btn block" id="btn-ai-generate">🤖 开始智能推荐（先回答 4 个问题）</button>
         </div>
 
         <div class="tool-card">
@@ -372,7 +375,65 @@
   </div>
 </div>
 
+<!-- 地点详情弹层 -->
+<div class="sheet" id="sheet-spot">
+  <div class="sheet-body">
+    <h2 id="spot-detail-title">地点详情</h2>
+    <div id="spot-detail-body"></div>
+    <div class="btn-row">
+      <button class="btn block" id="btn-spot-close">知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- AI 问答弹层：先提问再生成 -->
+<div class="sheet" id="sheet-quiz">
+  <div class="sheet-body">
+    <h2>智能推荐 · 先回答 4 个问题</h2>
+    <p class="hint" id="quiz-days"></p>
+    <div class="field">
+      <label>1. 一共几个人出行？</label>
+      <div class="quiz-opts">
+        <button class="quiz-opt" data-q="people" data-v="1" type="button">1 人</button>
+        <button class="quiz-opt on" data-q="people" data-v="2" type="button">2 人</button>
+        <button class="quiz-opt" data-q="people" data-v="4" type="button">3–4 人</button>
+        <button class="quiz-opt" data-q="people" data-v="6" type="button">5 人以上</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>2. 预算什么档位？（每人每天）</label>
+      <div class="quiz-opts">
+        <button class="quiz-opt" data-q="budget" data-v="economy" type="button">经济 · 约 ¥300</button>
+        <button class="quiz-opt on" data-q="budget" data-v="comfort" type="button">舒适 · 约 ¥500</button>
+        <button class="quiz-opt" data-q="budget" data-v="luxury" type="button">宽裕 · 约 ¥800</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>3. 节奏想怎么玩？</label>
+      <div class="quiz-opts">
+        <button class="quiz-opt" data-q="pace" data-v="relaxed" type="button">休闲慢游</button>
+        <button class="quiz-opt on" data-q="pace" data-v="normal" type="button">常规</button>
+        <button class="quiz-opt" data-q="pace" data-v="fast" type="button">特种兵</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>4. 偏好？</label>
+      <div class="quiz-opts">
+        <button class="quiz-opt on" data-q="pref" data-v="all" type="button">都要</button>
+        <button class="quiz-opt" data-q="pref" data-v="sight" type="button">多看景点</button>
+        <button class="quiz-opt" data-q="pref" data-v="food" type="button">多吃美食</button>
+      </div>
+    </div>
+    <p class="hint">本地智能推荐引擎生成，不调用在线大模型；价格为估算，临行前请复核。</p>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-quiz-cancel">取消</button>
+      <button class="btn" id="btn-quiz-submit">生成行程</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
+<script src="cities.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* 旅行行程规划 - 移动端优先样式（干净现代，统一配色） */
+/* 旅行行程规划 v1.3.0 — 移动端优先，现代干净风格，品牌橙 #ff6a3d */
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 :root {
   --brand: #ff6a3d;
@@ -34,24 +34,27 @@ body {
   overflow-x: hidden;
 }
 img, input, select, textarea, button { max-width: 100%; }
-#app { max-width: 560px; margin: 0 auto; min-height: 100%; background: var(--bg); padding-bottom: 88px; overflow-x: hidden; }
+#app { max-width: 560px; margin: 0 auto; min-height: 100%; background: var(--bg); padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); overflow-x: hidden; }
 
-/* 顶栏 */
+/* 顶栏：状态栏兜底 — 顶部至少留出一个状态栏高度，挖孔不再压标题 */
 header {
   position: sticky; top: 0; z-index: 20;
   background: #fff;
-  padding: 12px 16px 10px;
+  padding: max(28px, env(safe-area-inset-top, 0px)) 16px 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
   border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 10px;
 }
-header .logo { font-size: 28px; }
-header h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; }
+header .logo-svg { flex-shrink: 0; display: flex; }
+header .logo-svg svg { display: block; }
+header h1 { font-size: 20px; font-weight: 700; letter-spacing: .5px; line-height: 1.2; white-space: nowrap; }
 header p { font-size: 12px; color: var(--muted); margin-top: 1px; }
 header .spacer { flex: 1; }
 .icon-btn {
   border: 1px solid var(--line); background: #fff; border-radius: 50%;
-  width: 40px; height: 40px; min-width: 40px; font-size: 18px; cursor: pointer; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; min-width: 44px; font-size: 20px; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; color: var(--brand);
 }
 main { padding: 12px 12px 0; }
 .view { display: none; }
@@ -70,7 +73,7 @@ main { padding: 12px 12px 0; }
 .btn.block { display: flex; width: 100%; }
 .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
 .btn.ghost:active { background: #f4f5f7; }
-.btn.small { min-height: 42px; padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+.btn.small { min-height: 44px; padding: 8px 14px; font-size: 13px; border-radius: 10px; }
 .btn.danger { background: #fff; color: var(--danger); border: 1.5px solid #f5c6c8; box-shadow: none; }
 .btn-row { display: flex; gap: 8px; margin: 12px 0; }
 .btn-row .btn { flex: 1; }
@@ -92,11 +95,20 @@ main { padding: 12px 12px 0; }
 .trip-info h3 { font-size: 17px; font-weight: 700; line-height: 1.35; }
 .trip-info p { font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
 .trip-info .count { color: var(--brand); font-weight: 700; }
-.trip-del { border: none; background: none; font-size: 18px; color: var(--muted); cursor: pointer; padding: 8px; min-width: 40px; min-height: 40px; }
+.trip-del { border: none; background: none; font-size: 18px; color: var(--muted); cursor: pointer; padding: 8px; min-width: 44px; min-height: 44px; }
 .permit-tag {
   display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--amber-text);
   background: var(--amber-bg); border: 1px solid var(--amber-border);
   padding: 1px 8px; border-radius: 20px; white-space: nowrap;
+}
+.generic-tag {
+  display: inline-block; font-size: 11.5px; font-weight: 700; color: #5b6b8c;
+  background: #eef1f6; border: 1px solid #d5dbe8;
+  padding: 1px 8px; border-radius: 20px; white-space: nowrap; vertical-align: 1px;
+}
+.generic-banner {
+  background: #eef1f6; border: 1px solid #d5dbe8; color: #3d4a63;
+  border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.65; margin-top: 12px;
 }
 .empty {
   text-align: center; color: var(--muted);
@@ -119,9 +131,9 @@ main { padding: 12px 12px 0; }
 .field textarea { resize: vertical; min-height: 76px; }
 .field-row { display: flex; gap: 10px; }
 .field-row .field { flex: 1; min-width: 0; }
-.swatches { display: flex; gap: 10px; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; }
 .swatch {
-  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+  width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
   border: 3px solid transparent;
 }
 .swatch.on { border-color: var(--ink); }
@@ -152,7 +164,7 @@ main { padding: 12px 12px 0; }
 .sheet.open { display: flex; }
 .sheet-body {
   background: #fff; width: 100%; max-width: 560px;
-  border-radius: 22px 22px 0 0; padding: 20px 18px 28px;
+  border-radius: 22px 22px 0 0; padding: 20px 18px calc(28px + env(safe-area-inset-bottom, 0px));
   max-height: 88vh; overflow-y: auto;
 }
 .sheet-body h2 { font-size: 18px; margin-bottom: 16px; }
@@ -177,7 +189,7 @@ main { padding: 12px 12px 0; }
 .day-tabs::-webkit-scrollbar { display: none; }
 .day-tab {
   flex-shrink: 0; border: 1.5px solid var(--line); background: #fff;
-  min-height: 36px; padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  min-height: 44px; padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .day-tab.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; box-shadow: 0 3px 8px rgba(255, 106, 61, .3); }
 
@@ -186,6 +198,11 @@ main { padding: 12px 12px 0; }
   background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
   padding: 10px 14px; font-size: 14px; font-weight: 700; margin-bottom: 12px;
   box-shadow: var(--shadow);
+}
+/* 当日一句话概览 */
+.day-overview {
+  background: var(--brand-soft); border: 1px solid #ffd9c7; color: #8a3a12;
+  border-radius: 12px; padding: 10px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 12px;
 }
 /* 时间线：每天一个分组，圆点连线 */
 .timeline { position: relative; padding-left: 22px; }
@@ -217,7 +234,7 @@ main { padding: 12px 12px 0; }
   background: var(--ink); color: #fff; padding: 3px 9px; border-radius: 6px;
 }
 .stop-actions { margin-left: auto; display: flex; gap: 4px; }
-.mini-btn { border: none; background: none; font-size: 15px; cursor: pointer; color: var(--muted); padding: 6px; min-width: 32px; min-height: 32px; }
+.mini-btn { border: none; background: none; font-size: 15px; cursor: pointer; color: var(--muted); padding: 6px; min-width: 44px; min-height: 44px; }
 
 /* 城市间交通段：虚线 + 蓝色底，与景点区分 */
 .stop.seg {
@@ -283,11 +300,12 @@ main { padding: 12px 12px 0; }
 .preview-item input { width: 20px; height: 20px; accent-color: var(--brand); flex-shrink: 0; }
 .preview-item .pinfo { flex: 1; min-width: 0; }
 
-/* 底部导航 */
+/* 底部导航：避开手势条 */
 .bottom-nav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
   background: #fff; border-top: 1px solid var(--line);
   display: flex; justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .bottom-nav .inner { max-width: 560px; width: 100%; display: flex; }
 .nav-btn {
@@ -298,13 +316,13 @@ main { padding: 12px 12px 0; }
 .nav-btn.on { color: var(--brand); font-weight: 700; }
 
 .toast {
-  position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   background: rgba(0,0,0,.85); color: #fff; padding: 11px 18px;
   border-radius: 24px; font-size: 14px; z-index: 99; display: none;
   max-width: 88vw; text-align: center; box-shadow: var(--shadow-lg);
 }
 
-/* ---------- 多城市规划页（Gooh 式：步骤卡片 + 推荐前置） ---------- */
+/* ---------- 多城市规划页 ---------- */
 .planner-hero {
   display: flex; gap: 12px; align-items: center;
   background: linear-gradient(135deg, #ff7a45, #ff9e6d); color: #fff;
@@ -320,7 +338,36 @@ main { padding: 12px 12px 0; }
 .planner-head { margin-bottom: 12px; }
 .planner-head h2 { font-size: 19px; font-weight: 700; }
 .planner-head p { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.back-btn { font-size: 15px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; padding: 6px 10px 6px 2px; min-height: 36px; }
+.back-btn { font-size: 15px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; padding: 6px 10px 6px 2px; min-height: 44px; }
+
+/* 城市时间轴：横向排布，每城标天数，城市间交通单独成段 */
+.pl-timeline-wrap {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 14px 12px; margin-bottom: 12px; overflow-x: auto;
+}
+.tl-track { display: flex; align-items: stretch; gap: 0; min-width: max-content; }
+.tl-city {
+  flex-shrink: 0; width: 118px; text-align: center;
+  border: 2px solid var(--city-color, var(--brand)); border-radius: 14px;
+  padding: 10px 8px; background: #fff;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.tl-city b { font-size: 15px; line-height: 1.3; }
+.tl-city span { font-size: 12px; color: var(--muted); }
+.tl-dot {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--city-color, var(--brand)); color: #fff;
+  font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+}
+.tl-jump {
+  margin-top: 6px; min-height: 32px; padding: 4px 12px; border-radius: 16px;
+  border: 1.5px solid var(--city-color, var(--brand)); background: #fff;
+  color: var(--city-color, var(--brand)); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.tl-seg { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 104px; padding: 0 4px; }
+.tl-line { width: 100%; border-top: 2px dashed #9cc2f5; }
+.tl-seg-label { font-size: 11px; color: #14568f; background: var(--blue-soft); border: 1px solid var(--blue-line); border-radius: 10px; padding: 3px 6px; margin-top: 4px; text-align: center; line-height: 1.4; max-width: 104px; }
+.tl-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 6px; }
 
 .step-card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
 .step-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; margin-bottom: 12px; }
@@ -335,39 +382,92 @@ main { padding: 12px 12px 0; }
 /* 城市选择 chips */
 .city-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
 .chip {
-  min-height: 36px; padding: 6px 12px; border-radius: 20px;
+  min-height: 44px; padding: 6px 12px; border-radius: 20px;
   border: 1.5px solid var(--line); background: #fff;
-  font-size: 14px; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+  font-size: 14px; color: var(--ink-2); cursor: pointer; white-space: normal; text-align: left;
 }
 .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }
+.chip-add { border-style: dashed; border-color: var(--brand); color: var(--brand-dark); }
 
-/* 城市卡片：天数步进 + 推荐地点 */
-.plan-city { background: var(--card); border-radius: 14px; padding: 14px; margin-top: 10px; box-shadow: var(--shadow); }
+/* 城市卡片：天数步进 + 推荐 Tab + 攻略 */
+.plan-city { background: var(--card); border-radius: 14px; padding: 14px; margin-top: 10px; box-shadow: var(--shadow); border-top: 4px solid var(--city-color, var(--brand)); }
 .pc-head { display: flex; align-items: center; gap: 8px; }
 .pc-name { flex: 1; min-width: 0; }
 .pc-name b { font-size: 16px; display: block; line-height: 1.3; }
 .pc-name span { font-size: 12px; color: var(--muted); }
 .stepper { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .stepper button {
-  width: 36px; height: 36px; border-radius: 50%;
+  width: 44px; height: 44px; border-radius: 50%;
   border: 1.5px solid var(--line); background: #fff;
   font-size: 17px; font-weight: 700; cursor: pointer; color: var(--ink);
   display: flex; align-items: center; justify-content: center;
 }
 .stepper span { font-size: 14px; font-weight: 700; white-space: nowrap; min-width: 40px; text-align: center; }
 .pc-del { flex-shrink: 0; }
+.pc-guide-toggle { margin-top: 10px; }
+.mini-link { border: none; background: none; color: var(--brand-dark); font-size: 13px; font-weight: 700; cursor: pointer; padding: 6px 0; min-height: 36px; text-align: left; }
+.pc-guide { border-top: 1px solid var(--line); margin-top: 4px; }
+.rec-tabs { display: flex; gap: 6px; margin-top: 10px; }
+.rec-tab {
+  flex: 1; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: #fff; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer;
+}
+.rec-tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .pc-spots { margin-top: 10px; border-top: 1px solid var(--line); }
 .spot-row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .spot-row:last-child { border-bottom: none; }
 .spot-info { flex: 1; min-width: 0; }
 .spot-info b { font-size: 15px; }
 .spot-info p { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.spot-name { cursor: pointer; color: var(--ink); text-decoration: underline; text-decoration-color: #ffb59a; text-underline-offset: 3px; }
 .spot-toggle {
-  flex-shrink: 0; min-height: 40px; min-width: 66px; padding: 8px 10px;
+  flex-shrink: 0; min-height: 44px; min-width: 66px; padding: 8px 10px;
   border-radius: 20px; border: 1.5px solid var(--line); background: #fff;
   font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; white-space: nowrap;
 }
 .spot-toggle.on { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+
+/* 城市攻略（详情页折叠卡 + 规划页内嵌） */
+.guide-card { background: var(--card); border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; margin-bottom: 12px; }
+.guide-card summary { font-size: 14px; font-weight: 700; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.guide-body { padding-top: 6px; }
+.guide-body h5 { font-size: 14px; font-weight: 700; margin: 12px 0 4px; }
+.guide-body ul { padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.guide-body p { font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.guide-intro { font-size: 14px; color: var(--ink); }
+.guide-season { background: var(--brand-soft); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+.guide-body .hint { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+
+/* 地点详情弹层 */
+.sd-desc { font-size: 14px; color: var(--ink-2); background: var(--bg); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.6; }
+.sd-row { border-bottom: 1px solid var(--line); padding: 12px 0; }
+.sd-row:last-child { border-bottom: none; }
+.sd-row b { font-size: 14px; display: block; margin-bottom: 3px; }
+.sd-row p { font-size: 14px; color: var(--ink-2); line-height: 1.65; }
+#sheet-spot .hint, #sheet-quiz .hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin-top: 10px; }
+
+/* AI 问答选项 */
+.quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.quiz-opt {
+  min-height: 44px; padding: 8px 14px; border-radius: 12px;
+  border: 1.5px solid var(--line); background: #fff;
+  font-size: 14px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+}
+.quiz-opt.on { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 700; }
+
+/* AI 结果：概览 + 每日行程 + 预算表 */
+.ai-result { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+.ai-result h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.ai-result h4 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
+.ai-result p { font-size: 13.5px; color: var(--ink-2); line-height: 1.65; }
+.ai-result ul { padding-left: 18px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
+.ai-note { font-size: 12px; color: var(--muted); }
+.budget-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 4px; }
+.budget-table td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.budget-table td:nth-child(2) { text-align: right; white-space: nowrap; }
+.budget-table td:nth-child(3) { color: var(--muted); font-size: 12px; text-align: right; }
+.budget-table tr.total td { border-bottom: none; font-weight: 700; border-top: 2px solid var(--line); }
+.ai-result .btn { margin-top: 12px; }
 
 /* 行程详情页：当天推荐 */
 .day-recs { background: var(--card); border-radius: 14px; padding: 14px; margin: 2px 0 12px; box-shadow: var(--shadow); }
