@@ -78,6 +78,119 @@ function interCityEstimate(a, b) {
   if (km <= 300) return { km: km, mode: '高铁', hours: (km / 250).toFixed(1) };
   return { km: km, mode: '飞机', hours: (km / 800 + 2).toFixed(1) };
 }
+
+/* ---------- v1.3.4：一键规划最优路线（最近邻 + haversine 直线距离，全部为估算） ----------
+   坐标来源：行程点自带 lat/lng → 城市库同名景点坐标 → 城市中心坐标（precise=false，
+   界面上标注“用城市中心估算”，不在界面上显示虚假精确位置）。 */
+function spotCoordFor(stop) {
+  if (stop.lat && stop.lng) return { lat: stop.lat, lng: stop.lng, precise: true };
+  var city = stop.city || '';
+  if (city) {
+    var info = cityInfo(city);
+    if (info && info.spots) {
+      for (var i = 0; i < info.spots.length; i++) {
+        var sp = info.spots[i];
+        if (sp[0] === stop.place && sp[1] && sp[2]) return { lat: sp[1], lng: sp[2], precise: true };
+      }
+    }
+    if (info && info.lat && info.lng) return { lat: info.lat, lng: info.lng, precise: false };
+  }
+  return null;
+}
+function planOptimalRoute(stops, origin) {
+  /* stops: [{id, place, city, lat, lng}]（调用方已过滤掉交通段）；
+     origin: {lat, lng} | null。起点：有 origin 用 origin，否则用当前第一站；
+     其余按最近邻贪心重排。返回 {order:[id...], legs:[{fromId,toId,fromName,toName,km}],
+     totalKm, usedCityCenter}，每段 km 保留 1 位小数，全部为直线距离估算。 */
+  var pts = stops.map(function (s) {
+    var c = spotCoordFor(s);
+    return { id: s.id, name: s.place, lat: c ? c.lat : null, lng: c ? c.lng : null, precise: c ? c.precise : false };
+  }).filter(function (p) { return p.lat != null && p.lng != null; });
+  if (pts.length < 2) return null;
+  var usedCityCenter = pts.some(function (p) { return !p.precise; });
+  var start, rest = pts.slice();
+  if (origin && origin.lat && origin.lng) {
+    start = { id: null, name: '我的位置', lat: origin.lat, lng: origin.lng };
+  } else {
+    start = rest.shift();
+  }
+  var order = [], legs = [], total = 0, cur = start;
+  if (start.id) order.push(start.id);
+  while (rest.length) {
+    var best = null, bestD = Infinity;
+    rest.forEach(function (p) {
+      var d = haversineKm(cur.lat, cur.lng, p.lat, p.lng);
+      if (d < bestD) { bestD = d; best = p; }
+    });
+    var km = Math.round(bestD * 10) / 10;
+    legs.push({ fromId: cur.id, toId: best.id, fromName: cur.name, toName: best.name, km: km });
+    total += bestD;
+    order.push(best.id);
+    cur = best;
+    rest.splice(rest.indexOf(best), 1);
+  }
+  return { order: order, legs: legs, totalKm: Math.round(total * 10) / 10, usedCityCenter: usedCityCenter };
+}
+function clearDayLegs(trip, dateStr) {
+  (trip.stops || []).forEach(function (s) {
+    if (s.date === dateStr && !s.seg) { delete s.legKm; }
+  });
+}
+function applyOptimalRoute(trip, dateStr) {
+  var dayStops = (trip.stops || []).filter(function (s) { return s.date === dateStr && !s.seg; })
+    .sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
+  if (dayStops.length < 2) return null;
+  /* 出发点：第一天且有定位时从我的位置出发，否则从当前第一站出发 */
+  var origin = (trip.originGeo && trip.originGeo.lat && dateStr === dayList(trip)[0])
+    ? { lat: trip.originGeo.lat, lng: trip.originGeo.lng } : null;
+  var res = planOptimalRoute(dayStops, origin);
+  if (!res) return null;
+  var byId = {};
+  dayStops.forEach(function (s) { byId[s.id] = s; });
+  var ordered = res.order.map(function (id) { return byId[id]; }).filter(Boolean);
+  dayStops.forEach(function (s) { if (ordered.indexOf(s) === -1) ordered.push(s); }); /* 无坐标的点保持原位追加在末尾 */
+  /* 按新顺序重排时间：从当天最早时间起，每站 +2 小时 */
+  var firstTime = dayStops[0].time || '09:00';
+  var parts = firstTime.split(':');
+  var h = parseInt(parts[0], 10) || 9, m = parseInt(parts[1], 10) || 0;
+  clearDayLegs(trip, dateStr);
+  ordered.forEach(function (s, i) {
+    var mins = m + i * 120;
+    var hh = h + Math.floor(mins / 60), mm = mins % 60;
+    s.time = (hh < 10 ? '0' + hh : '' + hh) + ':' + (mm < 10 ? '0' + mm : '' + mm);
+  });
+  /* 每站到下一站的直线距离（存到 stop.legKm 上，行程卡片与第二阶段地图共用）与换乘估算 */
+  var legByFrom = {};
+  res.legs.forEach(function (l) { legByFrom[l.fromId] = l; });
+  ordered.forEach(function (s, i) {
+    if (i < ordered.length - 1) {
+      var leg = legByFrom[s.id];
+      if (leg) s.legKm = leg.km;
+      var a = spotCoordFor(s), b = spotCoordFor(ordered[i + 1]);
+      if (a && b) s.transit = transitEstimate(a.lat, a.lng, b.lat, b.lng).text;
+    }
+  });
+  /* 写回：当天非交通段按新顺序排，交通段保持原位不动 */
+  var others = (trip.stops || []).filter(function (s) { return !(s.date === dateStr && !s.seg); });
+  trip.stops = others.concat(ordered);
+  saveStore();
+  return res;
+}
+/* 手动再调整顺序：与相邻站互换时间（行程按时间排序，换时间即换顺序）；换完清除旧的路段距离 */
+function moveStop(trip, stopId, dir) {
+  var dayStops = (trip.stops || []).filter(function (s) { return s.date === state.day && !s.seg; })
+    .sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
+  var idx = -1;
+  dayStops.forEach(function (s, i) { if (s.id === stopId) idx = i; });
+  var j = idx + dir;
+  if (idx < 0 || j < 0 || j >= dayStops.length) return false;
+  var tmp = dayStops[idx].time;
+  dayStops[idx].time = dayStops[j].time;
+  dayStops[j].time = tmp;
+  clearDayLegs(trip, state.day);
+  saveStore();
+  return true;
+}
 function genericSpots(name) {
   return [
     [name + '地标', 0, 0, '景点', 2, '先去最出名的地标'],
@@ -200,22 +313,40 @@ function unlockBodyScroll() {
     try { window.scrollTo(0, sheetSavedScrollY); document.body.scrollTop = sheetSavedScrollY; document.documentElement.scrollTop = sheetSavedScrollY; } catch (e) {}
   }
 }
-/* v1.3.2：弹层打开顺序栈（栈顶 = 最顶层弹层）。与 sheetLockCount 同步增减：
-   只在 openSheet 真正打开 / closeSheet 真正关闭时入栈出栈，不另起一套计数，
-   返回键关弹层时滚动锁定/恢复逻辑保持原样（仍由 lockBodyScroll/unlockBodyScroll 管）。 */
+/* ---------- v1.3.4：页面切换动画状态机 ----------
+   原则：状态切换保持同步，动画只是视觉层，永远不与返回键状态机打架。
+   - 页面：showView 同步切页，进场页按方向播进入动画（前进从右滑入 / 返回从左滑入）；
+     所谓“出场”就是进场页的反向滑动，不存在“动画中途页面已切走”的竞态。
+   - 弹层：openSheet 播底部滑入；closeSheet 同步出栈并解锁滚动（返回键立即可以继续响应），
+     视觉上再用 220ms 滑出；滑出期间（closingSheets 非空）handleBackButton 忽略新的返回，
+     防止一次返回被重复消费。ANIM_MS<=0 时关闭同步完成（冒烟测试用）。 */
+var ANIM_MS = 240;
+var closingSheets = {}; /* id -> timeout，正在滑出的弹层 */
 var openSheetStack = [];
 function openSheet(id) {
   var el = $(id); if (!el) return;
+  if (closingSheets[id]) {
+    /* 滑出中途重新打开：取消关闭计时，重新入栈并重新锁定滚动（closeSheet 已同步出栈/解锁） */
+    clearTimeout(closingSheets[id]); delete closingSheets[id];
+    el.classList.remove('closing');
+    openSheetStack.push(id); lockBodyScroll();
+    return;
+  }
   if (!el.classList.contains('open')) { el.classList.add('open'); openSheetStack.push(id); lockBodyScroll(); }
 }
 function closeSheet(id) {
   var el = $(id); if (!el) return;
-  if (el.classList.contains('open')) {
+  if (!el.classList.contains('open') || closingSheets[id]) return;
+  var i = openSheetStack.lastIndexOf(id);
+  if (i > -1) openSheetStack.splice(i, 1);
+  unlockBodyScroll();
+  if (ANIM_MS <= 0) { el.classList.remove('open'); return; }
+  el.classList.add('closing');
+  closingSheets[id] = setTimeout(function () {
+    delete closingSheets[id];
+    el.classList.remove('closing');
     el.classList.remove('open');
-    var i = openSheetStack.lastIndexOf(id);
-    if (i > -1) openSheetStack.splice(i, 1);
-    unlockBodyScroll();
-  }
+  }, 220);
 }
 document.querySelectorAll('.sheet').forEach(function (sh) {
   sh.addEventListener('click', function (e) { if (e.target === sh) closeSheet(sh.id); });
@@ -250,6 +381,8 @@ function getCapApp() {
   return (C && C.Plugins && C.Plugins.App) || null;
 }
 function handleBackButton() {
+  /* 弹层正在滑出动画中：忽略这次返回，等动画结束（状态已同步出栈，不会重复关） */
+  if (Object.keys(closingSheets).length) return;
   /* 1. 先关最顶层弹层（底层页面不退出，滚动锁定由 closeSheet 恢复） */
   var top = openSheetStack.length ? openSheetStack[openSheetStack.length - 1] : null;
   if (top) { closeSheet(top); return; }
@@ -395,6 +528,18 @@ function updateTripDates() {
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + total - 1);
     $('f-end').value = fmtDate(d);
   }
+  renderNewTripCalendar();
+}
+/* v1.3.4：新建旅行弹层的带天气日历（第一城 + 出发日期起的总天数） */
+function renderNewTripCalendar() {
+  var box = $('f-cal'); if (!box) return;
+  var first = formCities.filter(function (c) { return c.name; })[0];
+  var start = $('f-start').value;
+  if (!first || !start || formTotalDays() <= 0) { box.innerHTML = ''; return; }
+  renderWxCalendar('f-cal', {
+    city: first.name, start: start, days: formTotalDays(),
+    onPick: function (ds) { $('f-start').value = ds; updateTripDates(); }
+  });
 }
 function renderPermitHint() {
   var has = formCities.some(function (c) { return cityNeedsPermit(c.name); });
@@ -423,6 +568,7 @@ function openNewTrip() {
   $('f-permit-hint').style.display = 'none';
   $('f-start').value = today; $('f-end').value = fmtDate(tmr);
   $('f-people').value = 2; pickedColor = COVER_COLORS[0]; renderSwatches();
+  renderNewTripCalendar();
   openSheet('sheet-trip');
 }
 function saveTrip() {
@@ -507,6 +653,16 @@ function renderPlanner() {
       pw.style.display = '';
       loadDayWeather(null, planner.start, planner.cities[0].name, 'pl-weather');
     } else { pw.style.display = 'none'; pw.innerHTML = ''; }
+  }
+  /* v1.3.4：带天气的日历（第一城 + 出发日期起的总天数） */
+  var calBox = $('pl-cal');
+  if (calBox) {
+    if (planner.cities.length && planner.start && plannerTotalDays() > 0) {
+      renderWxCalendar('pl-cal', {
+        city: planner.cities[0].name, start: planner.start, days: plannerTotalDays(),
+        onPick: function (ds) { planner.start = ds; var inp = $('pl-start'); if (inp) inp.value = ds; renderPlanner(); }
+      });
+    } else calBox.innerHTML = '';
   }
   /* 城市搜索：汉字 / 拼音 / 拼音首字母 / 模糊匹配；无输入时显示热门城市 */
   var q = ($('pl-city-search').value || '').trim();
@@ -720,6 +876,16 @@ function showView(id, opts) {
   lastBackPressAt = 0;
   document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
   $(id).classList.add('active');
+  /* v1.3.4 动画：前进从右滑入，返回从左滑入（200–300ms）。状态已同步切换，
+     动画类只影响视觉，ANIM_MS 后摘掉，保证重复切换时动画能重新触发。 */
+  var animCls = opts.fromBack ? 'anim-in-back' : 'anim-in-forward';
+  var viewEl = $(id);
+  viewEl.classList.remove('anim-in-forward', 'anim-in-back');
+  try { void viewEl.offsetWidth; } catch (e) { /* jsdom 下 offsetWidth 为 0，无影响 */ }
+  viewEl.classList.add(animCls);
+  (function (el, cls) {
+    setTimeout(function () { el.classList.remove(cls); }, Math.max(0, ANIM_MS) + 30);
+  })(viewEl, animCls);
   $('nav-trips').classList.toggle('on', id === 'view-trips');
   $('nav-planner').classList.toggle('on', id === 'view-planner');
   $('nav-wish').classList.toggle('on', id === 'view-wishlist');
@@ -799,9 +965,17 @@ function renderPlan(t, days) {
     guideHtml = '<details class="guide-card"><summary>📖 ' + esc(dc0.name) + ' 城市攻略（打卡 / 美食 / 住宿 / 交通 / 逐日）</summary>' + cityGuideHtml(dc0.name) + '</details>';
   }
   $('plan-empty').style.display = stops.length ? 'none' : 'block';
+  /* v1.3.4 一键规划最优路线：当天 ≥2 个非交通地点时出现 */
+  var daySpots = stops.filter(function (s) { return !s.seg; });
+  var lastRp = (state.lastRoutePlan && state.lastRoutePlan.date === state.day) ? state.lastRoutePlan.text : '';
+  var routeBarHtml = daySpots.length >= 2
+    ? '<div class="route-bar"><button class="btn block" id="btn-route-plan" type="button">🧭 一键规划最优路线</button>' +
+      '<div class="route-result" id="route-result"' + (lastRp ? '' : ' style="display:none"') + '>' + lastRp + '</div></div>'
+    : '';
   /* 每天只属于一个城市，dayCity 横条已经标明城市，不再逐条重复城市 chip */
   var html = '';
   stops.forEach(function (s) {
+    var posInDay = s.seg ? -1 : daySpots.indexOf(s);
     if (s.seg) {
       var icon = (s.note || '').indexOf('飞机') > -1 ? '✈️' : '🚄';
       html += '<div class="stop seg">' +
@@ -822,12 +996,16 @@ function renderPlan(t, days) {
         '<div class="meta"><span class="tag">' + esc(s.cat) + '</span>' +
         (s.no ? '<span class="train-no">' + esc(s.no) + '</span>' : '') +
         '<span class="stop-actions">' +
+        '<button class="move-btn" data-moveup="' + s.id + '" title="上移一位"' + (posInDay <= 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="move-btn" data-movedown="' + s.id + '" title="下移一位"' + (posInDay >= daySpots.length - 1 ? ' disabled' : '') + '>↓</button>' +
         '<button class="mini-btn" data-nav="' + s.id + '" title="导航">🧭</button>' +
         '<button class="mini-btn" data-edit="' + s.id + '">✏️</button>' +
         '<button class="mini-btn" data-delstop="' + s.id + '">🗑️</button>' +
         '</span></div></div>';
     }
-    if (s.transit) {
+    if (s.legKm != null) {
+      html += '<div class="route-leg">🧭 到下一站约 ' + Number(s.legKm).toFixed(1) + ' 公里（直线距离估算）</div>';
+    } else if (s.transit) {
       html += '<div class="transit-line">🚇 到下一站 ' + esc(s.transit) + '</div>';
     }
   });
@@ -848,7 +1026,36 @@ function renderPlan(t, days) {
         }).join('') + '</div>';
     }
   }
-  $('timeline').innerHTML = dayCityHtml + originBannerHtml + weatherHtml + overviewHtml + guideHtml + html + recHtml;
+  $('timeline').innerHTML = routeBarHtml + dayCityHtml + originBannerHtml + weatherHtml + overviewHtml + guideHtml + html + recHtml;
+  /* v1.3.4：一键规划最优路线 + 手动 ↑ ↓ 调顺序 */
+  var rpBtn = $('btn-route-plan');
+  if (rpBtn) rpBtn.addEventListener('click', function () {
+    var res = applyOptimalRoute(t, state.day);
+    if (!res) { toast('能规划的地点不足 2 个'); return; }
+    var names = res.order.map(function (id) {
+      var s = (t.stops || []).filter(function (x) { return x.id === id; })[0];
+      return s ? s.place : '';
+    }).filter(Boolean);
+    var fromTxt = (res.legs.length && res.legs[0].fromId === null) ? '从我的位置出发，' : '';
+    state.lastRoutePlan = {
+      date: state.day,
+      text: fromTxt + '已按最近距离排好顺序：<b>' + esc(names.join(' → ')) + '</b>，全程约 <b>' + res.totalKm.toFixed(1) + ' 公里</b>（直线距离估算' + (res.usedCityCenter ? '；部分地点无精确坐标，用城市中心估算' : '') + '）。点 ↑ ↓ 可再手动调整顺序。'
+    };
+    renderDetail();
+    toast('已按最优路线排好顺序');
+  });
+  $('timeline').querySelectorAll('[data-moveup]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (moveStop(t, b.getAttribute('data-moveup'), -1)) { state.lastRoutePlan = null; renderDetail(); }
+      else toast('已经是当天的第一个了');
+    });
+  });
+  $('timeline').querySelectorAll('[data-movedown]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (moveStop(t, b.getAttribute('data-movedown'), 1)) { state.lastRoutePlan = null; renderDetail(); }
+      else toast('已经是当天的最后一个了');
+    });
+  });
   $('timeline').querySelectorAll('[data-addspot]').forEach(function (b) {
     b.addEventListener('click', function () {
       var lastTime = '09:00';
@@ -866,6 +1073,7 @@ function renderPlan(t, days) {
         no: '', note: b.getAttribute('data-addnote') || '',
         city: dc2 ? dc2.name : ''
       });
+      clearDayLegs(t, state.day); state.lastRoutePlan = null; /* 新加地点后旧的路段距离失效 */
       saveStore(); renderDetail(); toast('已加入今天的行程');
     });
   });
@@ -881,6 +1089,7 @@ function renderPlan(t, days) {
   $('timeline').querySelectorAll('[data-delstop]').forEach(function (b) {
     b.addEventListener('click', function () {
       t.stops = t.stops.filter(function (s) { return s.id !== b.getAttribute('data-delstop'); });
+      clearDayLegs(t, state.day); state.lastRoutePlan = null;
       saveStore(); renderDetail(); toast('已删除');
     });
   });
@@ -939,6 +1148,7 @@ function saveStop() {
     t.stops = t.stops || [];
     t.stops.push(Object.assign({ id: uid(), date: state.day }, data));
   }
+  clearDayLegs(t, state.day); state.lastRoutePlan = null; /* 改地点后旧的路段距离失效 */
   saveStore(); closeSheet('sheet-stop'); renderDetail(); toast('已保存');
 }
 
@@ -2220,6 +2430,140 @@ function loadDayWeather(trip, dateStr, cityName, elId) {
     .catch(function () { delete weatherPending[key]; paint(null); return null; });
   weatherPending[key] = finalP;
   return finalP;
+}
+/* ---------- v1.3.4：带天气的日历（只用国内源的真实预报；窗口外不显示、不编造） ----------
+   预报窗口 = 今天…今天+6（uapis.cn / 中国天气网的 7 日预报范围）。日历图标只来自这两个源；
+   刻意不用 CLIMATE 气候参考（那不是预报），窗口外的日子只显示日期与“无预报”，绝不编造图标。
+   一次取回整份 7 日预报（复用 wxUapisCache），失败时逐日问中国天气网；两源都失败则显示
+   “天气暂不可用 + 重试”，不画任何图标。 */
+function wxIconForDesc(desc) {
+  var d = String(desc || '');
+  if (/雷/.test(d)) return '⛈️';
+  if (/雪|冰/.test(d)) return '🌨️';
+  if (/雨/.test(d)) return '🌧️';
+  if (/雾|霾|沙尘/.test(d)) return '🌫️';
+  if (/晴/.test(d)) return '☀️';
+  if (/多云/.test(d)) return '⛅';
+  if (/阴/.test(d)) return '☁️';
+  return '🌤️';
+}
+var wxCalData = {};  /* city -> {dateStr: {hi, lo, desc, source}}，只存真实预报 */
+var wxCalState = {}; /* containerId -> {key, status: 'loading'|'ok'|'fail', city, start, days} */
+function wxForecastWeek(cityName) {
+  /* 返回 Promise<{date: {hi, lo, desc, source}}>，只含预报窗口内的日子。 */
+  function fromUapis() {
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push(wxDateAdd(wxTodayStr(), i));
+    return Promise.all(days.map(function (ds) {
+      return wxFromUapis(cityName, ds).then(function (w) { return { ds: ds, w: w }; }).catch(function () { return null; });
+    })).then(function (parts) {
+      var out = {};
+      parts.forEach(function (p) { if (p) out[p.ds] = { hi: p.w.hi, lo: p.w.lo, desc: p.w.desc, source: 'uapis' }; });
+      if (!Object.keys(out).length) throw new Error('empty uapis forecast');
+      return out;
+    });
+  }
+  function fromWeatherCn() {
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push(wxDateAdd(wxTodayStr(), i));
+    return Promise.all(days.map(function (ds) {
+      return wxFromWeatherCn(cityName, ds).then(function (w) { return { ds: ds, w: w }; }).catch(function () { return null; });
+    })).then(function (parts) {
+      var out = {};
+      parts.forEach(function (p) { if (p) out[p.ds] = { hi: p.w.hi, lo: p.w.lo, desc: p.w.desc, source: 'weather-cn' }; });
+      if (!Object.keys(out).length) throw new Error('weather.cn empty');
+      return out;
+    });
+  }
+  if (wxCalData[cityName]) return Promise.resolve(wxCalData[cityName]);
+  return fromUapis().catch(fromWeatherCn).then(function (out) {
+    wxCalData[cityName] = out;
+    return out;
+  });
+}
+function wxCalendarHtml(opts, data, status) {
+  var start = parseDate(opts.start);
+  var end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + opts.days - 1);
+  var tripDays = {};
+  for (var i = 0; i < opts.days; i++) tripDays[fmtDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))] = true;
+  var todayStr = wxTodayStr();
+  var months = [];
+  var m = new Date(start.getFullYear(), start.getMonth(), 1);
+  while (m <= end) {
+    months.push({ y: m.getFullYear(), mo: m.getMonth() });
+    m = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+  }
+  var html = '<div class="wx-cal"><h4>📅 ' + esc(opts.city) + ' 行程日历天气</h4>' +
+    '<p class="wx-cal-sub">点一天可改出发日期；只有未来 7 天预报窗口内的日子显示天气图标，窗口外的日子不显示天气、不编造。</p>';
+  months.forEach(function (mm) {
+    var first = new Date(mm.y, mm.mo, 1);
+    var dim = new Date(mm.y, mm.mo + 1, 0).getDate();
+    var lead = (first.getDay() + 6) % 7; /* 周一起始 */
+    html += '<div class="wx-cal-month">' + mm.y + '年' + (mm.mo + 1) + '月</div><div class="wx-cal-grid">' +
+      ['一', '二', '三', '四', '五', '六', '日'].map(function (w) { return '<div class="wx-cal-weekday">' + w + '</div>'; }).join('');
+    for (var k = 0; k < lead; k++) html += '<div class="wx-cal-day out-month"></div>';
+    for (var d = 1; d <= dim; d++) {
+      var ds = fmtDate(new Date(mm.y, mm.mo, d));
+      var inTrip = !!tripDays[ds];
+      var w = data ? data[ds] : null;
+      var cls = 'wx-cal-day' + (inTrip ? ' in-trip' : '') + (ds === opts.start ? ' is-start' : '') + (ds < todayStr ? ' past' : '');
+      var inner = '<span class="dnum">' + d + '</span>';
+      if (status === 'loading' && inTrip) inner += '<span class="wx">…</span><span class="tmp">加载中</span>';
+      else if (w) inner += '<span class="wx" title="' + esc(w.desc) + '">' + wxIconForDesc(w.desc) + '</span><span class="tmp">' + Math.round(w.lo) + '°~' + Math.round(w.hi) + '°</span>';
+      else inner += '<span class="wx"></span><span class="tmp">' + (inTrip ? '无预报' : '') + '</span>';
+      html += '<div class="' + cls + '" data-calday="' + ds + '">' + inner + '</div>';
+    }
+    html += '</div>';
+  });
+  if (status === 'fail') {
+    html += '<p class="wx-cal-foot">天气暂不可用（国内预报源请求失败），可点重试；预报窗口外的日子本来就不显示天气。 <button class="mini-btn wx-retry" type="button" data-calretry>重试</button></p>';
+  } else if (data) {
+    var src = 'uapis.cn';
+    for (var k2 in data) { src = data[k2].source === 'weather-cn' ? '中国天气网' : 'uapis.cn'; break; }
+    html += '<p class="wx-cal-foot">天气来源 ' + src + '（真实预报）；超出 7 天预报窗口的日子不显示天气。</p>';
+  } else {
+    html += '<p class="wx-cal-foot">正在拉取未来 7 天预报…</p>';
+  }
+  return html + '</div>';
+}
+function renderWxCalendar(containerId, opts) {
+  /* opts: {city, start, days, onPick(dateStr)}。渲染覆盖 start…start+days-1 的月份网格；
+     只有真实预报窗口内的日子显示天气图标与温度，窗口外只显示日期、不编造。 */
+  var box = $(containerId);
+  if (!box) return;
+  if (!opts || !opts.city || !opts.start || !(opts.days > 0)) { box.innerHTML = ''; return; }
+  var key = opts.city + '|' + opts.start + '|' + opts.days;
+  var st = wxCalState[containerId] || (wxCalState[containerId] = {});
+  var data = wxCalData[opts.city] || null;
+  function paint(status) {
+    st.key = key; st.status = status; st.city = opts.city; st.start = opts.start; st.days = opts.days;
+    box.innerHTML = wxCalendarHtml(opts, data, status);
+    box.querySelectorAll('[data-calday]').forEach(function (b) {
+      b.addEventListener('click', function () { if (opts.onPick) opts.onPick(b.getAttribute('data-calday')); });
+    });
+    var retry = box.querySelector('[data-calretry]');
+    if (retry) retry.addEventListener('click', function () {
+      delete wxCalData[opts.city];
+      delete wxUapisCache[opts.city];
+      st.key = '';
+      renderWxCalendar(containerId, opts);
+    });
+  }
+  if (st.key === key && st.status !== 'loading') {
+    if (st.status === 'ok' && data) { paint('ok'); return; }
+    if (st.status === 'fail') { paint('fail'); return; }
+  }
+  if (st.key === key && st.status === 'loading') { paint('loading'); return; }
+  if (data) { paint('ok'); return; }
+  paint('loading');
+  wxForecastWeek(opts.city).then(function () {
+    if ((wxCalState[containerId] || {}).key !== key) return; /* 用户已切走，不画旧结果 */
+    data = wxCalData[opts.city] || null;
+    paint('ok');
+  }).catch(function () {
+    if ((wxCalState[containerId] || {}).key !== key) return;
+    paint('fail');
+  });
 }
 /* ---------- v1.3.1：一键导航（优先高德；未安装时用网页版；不内嵌地图） ---------- */
 function navUrls(lat, lng, name) {

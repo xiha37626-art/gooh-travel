@@ -232,6 +232,7 @@ function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: tr
 {
   const { w, errors, capAppMock } = makeDom(null, { capAppMock: true });
   const d = w.document;
+  w.ANIM_MS = 0; /* v1.3.4：弹层关闭动画同步完成，状态机断言不受 220ms 滑出动画影响；动画时序另见实例 F */
   const exited = () => capAppMock.exited;
   const toastText = () => d.getElementById('toast').textContent;
   const activeView = () => d.querySelector('.view.active').id;
@@ -664,7 +665,167 @@ const asyncDone4 = (async () => {
 })();
 
 
-Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5]).then(() => {
+/* ---------- 实例 F：v1.3.4 第一阶段（动画状态机 / 最优路线 / 带天气日历 / 旧数据迁移） ---------- */
+const asyncDone6 = (async () => {
+  const { w, errors, capAppMock } = makeDom(null, { capAppMock: true });
+  const d = w.document;
+  function dstr(off) { const t = new Date(); t.setDate(t.getDate() + off); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  check('动画默认时长 240ms（200–300ms 区间）', w.ANIM_MS === 240, 'ANIM_MS=' + w.ANIM_MS);
+
+  /* ---- F1：动画状态机（默认动画时长，真实滑出路径） ---- */
+  w.openNewTrip();
+  setInput(w, d.querySelector('#f-city-list .city-name'), '北京', 'change');
+  setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
+  click(w, d.getElementById('btn-trip-save'));
+  check('前进导航：详情页从右滑入动画类已挂上', d.getElementById('view-detail').classList.contains('anim-in-forward'));
+  await sleep(300); /* 等新建弹层的滑出动画结束 */
+  const tripId = w.store.trips[0].id;
+  await sleep(300);
+  check('前进动画结束后动画类被摘掉（可重复触发）', !d.getElementById('view-detail').classList.contains('anim-in-forward'));
+  w.openSpotDetail('北京', '故宫');
+  check('弹层打开：sheet 有 open 类', d.getElementById('sheet-spot').classList.contains('open'));
+  capAppMock.pressBack();
+  check('弹层关闭动画中：open 类仍在（视觉滑出），但栈已空、滚动已解锁', d.getElementById('sheet-spot').classList.contains('open') && w.openSheetStack.length === 0 && w.sheetLockCount === 0, 'stack=' + JSON.stringify(w.openSheetStack) + ' lock=' + w.sheetLockCount);
+  const exited0 = capAppMock.exited;
+  capAppMock.pressBack();
+  check('弹层滑出期间再按返回被忽略（不切页、不退出）', d.getElementById('view-detail').classList.contains('active') && capAppMock.exited === exited0);
+  await sleep(300);
+  check('弹层滑出动画结束后 open 类消失', !d.getElementById('sheet-spot').classList.contains('open'));
+  /* 滑出中途重新打开：取消关闭计时，弹层保持打开 */
+  w.openSpotDetail('北京', '故宫');
+  w.closeSheet('sheet-spot');
+  w.openSheet('sheet-spot');
+  await sleep(300);
+  check('滑出中途重开：弹层保持打开且只在栈中一次', d.getElementById('sheet-spot').classList.contains('open') && w.openSheetStack.filter(x => x === 'sheet-spot').length === 1, 'stack=' + JSON.stringify(w.openSheetStack));
+  w.ANIM_MS = 0; w.closeSheet('sheet-spot'); w.ANIM_MS = 240; /* 同步清场，恢复默认动画时长 */
+  check('清场后弹层已关', !d.getElementById('sheet-spot').classList.contains('open'));
+  capAppMock.pressBack();
+  check('返回导航：上一页从左滑入动画类已挂上', d.getElementById('view-trips').classList.contains('anim-in-back') && d.getElementById('view-trips').classList.contains('active'));
+  await sleep(300);
+  check('返回动画结束后动画类被摘掉', !d.getElementById('view-trips').classList.contains('anim-in-back'));
+
+  /* ---- F2：最优路线 ---- */
+  check('haversine 北京→上海约 1068 公里', (() => { const k = w.haversineKm(39.9042, 116.4074, 31.2304, 121.4737); return k > 1060 && k < 1075; })(), 'km=' + w.haversineKm(39.9042, 116.4074, 31.2304, 121.4737));
+  const stopsABC = [
+    { id: 'c1', place: '八达岭长城', city: '北京' },
+    { id: 'a1', place: '故宫', city: '北京' },
+    { id: 'b1', place: '颐和园', city: '北京' }
+  ];
+  check('坐标解析：库内景点取精确坐标', (() => { const c = w.spotCoordFor({ place: '故宫', city: '北京' }); return c && c.precise === true && Math.abs(c.lat - 39.9163) < 0.001; })());
+  check('坐标解析：无坐标地点用城市中心并标注不精确', (() => { const c = w.spotCoordFor({ place: '不存在的景点', city: '北京' }); return c && c.precise === false && Math.abs(c.lat - 39.9042) < 0.5; })());
+  check('坐标解析：行程点自带坐标优先', (() => { const c = w.spotCoordFor({ place: 'X', city: '北京', lat: 40.1, lng: 116.5 }); return c && c.precise === true && c.lat === 40.1; })());
+  const plan1 = w.planOptimalRoute(stopsABC, null);
+  check('最近邻重排：八达岭→颐和园→故宫', !!plan1 && plan1.order.join(',') === 'c1,b1,a1', JSON.stringify(plan1 && plan1.order));
+  check('路线每段 2 条、距离保留 1 位小数', !!plan1 && plan1.legs.length === 2 && plan1.legs.every(l => Math.abs(l.km * 10 - Math.round(l.km * 10)) < 1e-9), JSON.stringify(plan1 && plan1.legs));
+  check('路线总距离在合理区间', !!plan1 && plan1.totalKm > 50 && plan1.totalKm < 62, 'total=' + (plan1 && plan1.totalKm));
+  check('路线不足 2 个可定位点时返回 null', w.planOptimalRoute([{ id: 'x', place: '火星景点', city: '火星' }], null) === null);
+  const planOrigin = w.planOptimalRoute(stopsABC, { lat: 39.90, lng: 116.41 });
+  check('有出发点时从出发点最近邻：故宫→颐和园→八达岭', !!planOrigin && planOrigin.order.join(',') === 'a1,b1,c1', JSON.stringify(planOrigin && planOrigin.order));
+  check('出发点路段 fromId 为空、标注我的位置', !!planOrigin && planOrigin.legs[0].fromId === null && planOrigin.legs[0].fromName === '我的位置');
+  check('城市中心估算时 usedCityCenter 为真', (() => { const p = w.planOptimalRoute([{ id: 'u1', place: '不存在的景点', city: '北京' }, { id: 'a1', place: '故宫', city: '北京' }], null); return !!p && p.usedCityCenter === true; })());
+
+  /* UI：详情页一键规划 + 手动 ↑ ↓ */
+  const tF = w.getTrip(tripId);
+  const day0 = w.dayList(tF)[0];
+  tF.stops = [
+    { id: 's-c', date: day0, time: '09:00', place: '八达岭长城', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's-a', date: day0, time: '11:00', place: '故宫', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's-b', date: day0, time: '13:00', place: '颐和园', city: '北京', cat: '景点', no: '', note: '' }
+  ];
+  w.saveStore();
+  w.openTrip(tripId);
+  check('一键规划按钮已渲染（当天 ≥2 个地点）', !!d.getElementById('btn-route-plan'));
+  click(w, d.getElementById('btn-route-plan'));
+  const orderedNames = w.getTrip(tripId).stops.filter(s => s.date === day0).sort((a, b) => a.time.localeCompare(b.time)).map(s => s.place);
+  check('点一键规划后顺序变为最优路线', orderedNames.join(',') === '八达岭长城,颐和园,故宫', orderedNames.join(','));
+  check('规划结果文案含直线距离估算与总公里', d.getElementById('route-result').textContent.indexOf('直线距离估算') > -1 && d.getElementById('route-result').textContent.indexOf('公里') > -1, d.getElementById('route-result').textContent);
+  check('每段距离显示在行程卡片之间', d.querySelectorAll('.route-leg').length === 2 && d.querySelectorAll('.route-leg')[0].textContent.indexOf('公里（直线距离估算）') > -1);
+  check('路段距离已持久化到 localStorage', JSON.parse(w.localStorage.getItem('gooh-travel-v1')).trips[0].stops.some(s => s.legKm != null));
+  const firstDown = d.querySelector('[data-movedown]');
+  check('手动 ↑ ↓ 按钮已渲染', !!firstDown && !!d.querySelector('[data-moveup]'));
+  click(w, firstDown);
+  const movedNames = w.getTrip(tripId).stops.filter(s => s.date === day0).sort((a, b) => a.time.localeCompare(b.time)).map(s => s.place);
+  check('手动下移交换了顺序', movedNames.join(',') === '颐和园,八达岭长城,故宫', movedNames.join(','));
+  check('手动调整后旧路段距离被清除', d.querySelectorAll('.route-leg').length === 0);
+
+  /* ---- F3：带天气的日历 ---- */
+  check('天气图标映射：晴/多云/阴/雨/雪/雷/雾', w.wxIconForDesc('晴') === '☀️' && w.wxIconForDesc('多云') === '⛅' && w.wxIconForDesc('阴') === '☁️' && w.wxIconForDesc('小雨') === '🌧️' && w.wxIconForDesc('大雪') === '🌨️' && w.wxIconForDesc('雷阵雨') === '⛈️' && w.wxIconForDesc('雾') === '🌫️');
+  function respJson(obj) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(obj); }, text: function () { return Promise.resolve(JSON.stringify(obj)); } }); }
+  const uapisForecast = { city: '北京', forecast: [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    return { date: dstr(i), week: '', temp_max: 3, temp_min: -5, weather_day: '晴', weather_night: '晴' };
+  }) };
+  w.fetch = function (url) {
+    if (String(url).indexOf('uapis.cn') > -1) return respJson(uapisForecast);
+    return Promise.reject(new Error('offline'));
+  };
+  let picked = null;
+  w.renderWxCalendar('pl-cal', { city: '北京', start: dstr(1), days: 3, onPick: function (ds) { picked = ds; } });
+  await sleep(150);
+  const calDays = d.querySelectorAll('#pl-cal .wx-cal-day.in-trip');
+  check('日历渲染出行程 3 天', calDays.length === 3, 'got ' + calDays.length);
+  check('预报窗口内的日子显示天气图标', d.querySelector('#pl-cal').innerHTML.indexOf('☀️') > -1);
+  check('日历标注天气来源 uapis.cn', d.querySelector('#pl-cal').innerHTML.indexOf('uapis.cn') > -1);
+  const dayCell = d.querySelector('#pl-cal [data-calday="' + dstr(2) + '"]');
+  if (dayCell) click(w, dayCell);
+  check('点日历某天触发 onPick', picked === dstr(2), 'picked=' + picked);
+  /* 窗口外（今天+10 天起）不显示天气、不编造 */
+  w.renderWxCalendar('pl-cal', { city: '北京', start: dstr(10), days: 2, onPick: function () {} });
+  await sleep(150);
+  const outDays = d.querySelectorAll('#pl-cal .wx-cal-day.in-trip');
+  const outIcons = Array.from(outDays).some(el => el.querySelector('.wx') && el.querySelector('.wx').textContent.trim() && el.querySelector('.wx').textContent.trim() !== '…');
+  check('预报窗口外的日子不显示天气图标', outDays.length === 2 && !outIcons);
+  check('预报窗口外的日子标注无预报', Array.from(outDays).every(el => el.textContent.indexOf('无预报') > -1));
+  /* 全部源失败 + 有气候数据：日历也不用气候参考冒充预报 */
+  w.CLIMATE = { '北京': { winter: { hi: 2, lo: -8, desc: '干冷晴朗' } } };
+  w.fetch = function () { return Promise.reject(new Error('offline')); };
+  delete w.wxCalData['北京']; delete w.wxUapisCache['北京'];
+  w.renderWxCalendar('pl-cal', { city: '北京', start: dstr(1), days: 2, onPick: function () {} });
+  await sleep(150);
+  check('天气全失败时日历显示暂不可用', d.querySelector('#pl-cal').innerHTML.indexOf('天气暂不可用') > -1);
+  check('天气全失败时日历不用气候参考冒充预报', d.querySelector('#pl-cal').innerHTML.indexOf('☀️') === -1 && d.querySelector('#pl-cal').innerHTML.indexOf('干冷晴朗') === -1);
+  check('天气全失败时有重试按钮', !!d.querySelector('#pl-cal [data-calretry]'));
+  /* 规划页挂载：选北京 + 出发日期后日历出现 */
+  w.fetch = function (url) {
+    if (String(url).indexOf('uapis.cn') > -1) return respJson(uapisForecast);
+    return Promise.reject(new Error('offline'));
+  };
+  w.openPlanner();
+  setInput(w, d.getElementById('pl-start'), dstr(1), 'change');
+  setInput(w, d.getElementById('pl-city-search'), '北京');
+  const chipBj = d.querySelector('[data-chip="北京"]');
+  if (chipBj) click(w, chipBj);
+  await sleep(150);
+  check('规划页日历已渲染且带天气图标', d.getElementById('pl-cal').innerHTML.indexOf('☀️') > -1 && d.getElementById('pl-cal').innerHTML.indexOf('行程日历天气') > -1);
+  /* 新建旅行弹层挂载 */
+  w.openNewTrip();
+  setInput(w, d.querySelector('#f-city-list .city-name'), '北京', 'change');
+  setInput(w, d.getElementById('f-start'), dstr(1), 'change');
+  await sleep(150);
+  check('新建旅行弹层日历已渲染且带天气图标', d.getElementById('f-cal').innerHTML.indexOf('☀️') > -1);
+
+  /* ---- F4：旧数据迁移 + 路线（无 legKm / 无坐标的老行程点） ---- */
+  const legacy = { trips: [{
+    id: 'oldF', dest: '西安', start: '2026-12-10', end: '2026-12-11', people: 2,
+    color: '#ff7a45', cover: 0,
+    stops: [
+      { id: 's1', date: '2026-12-10', time: '09:00', place: '兵马俑', cat: '景点', no: '', note: '', city: '西安' },
+      { id: 's2', date: '2026-12-10', time: '11:00', place: '大雁塔', cat: '景点', no: '', note: '', city: '西安' }
+    ],
+    expenses: [], packing: []
+  }] };
+  const dom2 = makeDom(legacy);
+  const w2 = dom2.w, d2 = dom2.dom.window.document;
+  const tOld = w2.getTrip('oldF');
+  check('旧数据迁移：无 legKm 的老行程点能打开', !!tOld && tOld.stops.length === 2);
+  const resOld = w2.applyOptimalRoute(tOld, '2026-12-10');
+  check('旧数据可一键规划最优路线', !!resOld && resOld.order.length === 2 && resOld.totalKm > 0, JSON.stringify(resOld));
+  w2.openTrip('oldF');
+  check('旧行程详情页出现一键规划按钮', !!d2.getElementById('btn-route-plan'));
+  check('v1.3.4 实例零 console 错误', errors.length === 0 && dom2.errors.length === 0, errors.slice(0, 3).join(' | ') + dom2.errors.slice(0, 3).join(' | '));
+})();
+
+
+Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5, asyncDone6]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });

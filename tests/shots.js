@@ -39,10 +39,16 @@ async function main() {
   });
   const results = [];
   const errors = [];
+  /* 沙箱 Chromium 的代理连不通境外/部分国内预报源（curl 直连 uapis.cn / weather.com.cn 均为 200），
+     这类第三方请求失败是环境问题而非 App 错误：只记录 URL，结尾时仅当失败的是非白名单域名才判错。
+     本地资源（127.0.0.1）失败仍判错；JS 报错（pageerror / console.error）仍判错。 */
+  const failedReqs = [];
+  const EXTERNAL_HOSTS = ['uapis.cn', 'weather.com.cn', 'bigdatacloud.net', 'nominatim.openstreetmap.org', 'zh.wikipedia.org', 'ipwho.is', 'ip-api.com'];
   for (const width of [360, 390, 400, 430]) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: 890, deviceScaleFactor: 2 });
-    page.on('console', m => { if (m.type() === 'error') errors.push(width + ': ' + m.text()); });
+    page.on('requestfailed', r => failedReqs.push(width + ': ' + r.url()));
+    page.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(width + ': ' + m.text()); });
     page.on('pageerror', e => errors.push(width + ' pageerror: ' + e.message));
     await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'networkidle0' });
     await page.evaluate(() => { localStorage.clear(); });
@@ -109,18 +115,34 @@ async function main() {
     await page.evaluate(() => { const b = document.querySelector('[data-chip="成都"]'); if (b) b.click(); });
     await measure('规划页·已选2城');
     await page.screenshot({ path: path.join(OUT, `planner-2cities-${width}.png`) });
+    // v1.3.4：带天气的日历（第一步卡片内；若预报源不通则显示加载/暂不可用，不影响布局检查）
+    // 先量后滚：measure() 的顶栏断言要求未滚动状态；量完再滚到日历处截全屏。
+    // （注：滚走后 sticky 顶栏会跟内容一起上去，这是 #app overflow-x 导致的既有行为，与本次改动无关，
+    //  故只影响这张截图的取景，不影响断言；clip 截取在无头 Chromium 下会把 fixed 底栏叠进画面，同样不可用。）
+    await new Promise(r => setTimeout(r, 600));
+    await measure('规划页·带天气日历');
+    await page.evaluate(() => { const c = document.getElementById('pl-cal'); if (c) c.scrollIntoView({ block: 'start' }); });
+    await new Promise(r => setTimeout(r, 200));
+    await page.screenshot({ path: path.join(OUT, `planner-cal-${width}.png`) });
+    await page.evaluate(() => window.scrollTo(0, 0));
     // 生成行程 -> 详情页
     await page.click('#btn-pl-generate');
     await new Promise(r => setTimeout(r, 400));
     await measure('行程详情页');
     await page.screenshot({ path: path.join(OUT, `detail-${width}.png`) });
+    // v1.3.4：一键规划最优路线
+    await page.evaluate(() => { const b = document.getElementById('btn-route-plan'); if (b) b.click(); });
+    await new Promise(r => setTimeout(r, 400));
+    await measure('详情页·最优路线');
+    await page.screenshot({ path: path.join(OUT, `detail-route-${width}.png`) });
     // 地点详情弹层
     await page.evaluate(() => window.openSpotDetail('西安', '兵马俑'));
     await new Promise(r => setTimeout(r, 300));
     await measure('地点详情弹层');
     await page.screenshot({ path: path.join(OUT, `spot-${width}.png`) });
-    // 新建旅行弹层
+    // 新建旅行弹层（v1.3.4：弹层关闭有 220ms 滑出动画，等它结束再点新建）
     await page.evaluate(() => window.closeSheet('sheet-spot'));
+    await new Promise(r => setTimeout(r, 300));
     await page.click('#btn-new-trip');
     await new Promise(r => setTimeout(r, 300));
     await measure('新建旅行弹层');
@@ -130,9 +152,11 @@ async function main() {
   await browser.close();
   srv.close();
   const failed = results.filter(r => !r.ok);
+  const badReqs = failedReqs.filter(u => !EXTERNAL_HOSTS.some(h => u.includes(h)));
   console.log('\nconsole/page 错误：' + (errors.length ? errors.join(' | ') : '0'));
+  console.log('外部源请求失败（已忽略，沙箱 Chromium 代理不通）：' + failedReqs.length + '；非白名单请求失败：' + badReqs.length + (badReqs.length ? ' — ' + badReqs.join(' | ') : ''));
   console.log(`截图检查：${results.length - failed.length}/${results.length} 通过`);
   if (failed.length) failed.forEach(f => console.log('FAIL', f.width, f.label, JSON.stringify(f)));
-  process.exit(failed.length || errors.length ? 1 : 0);
+  process.exit(failed.length || errors.length || badReqs.length ? 1 : 0);
 }
 main().catch(e => { console.error(e); process.exit(1); });
