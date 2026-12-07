@@ -213,5 +213,38 @@ function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: tr
   check('旧数据实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
+/* ---------- 实例 C：v1.3.1 补充（异步：天气失败回退；分享降级；心愿单加入行程；数据完整性） ---------- */
+const asyncDone = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+  w.openNewTrip();
+  const nameInput = d.querySelector('#f-city-list .city-name');
+  setInput(w, nameInput, '北京', 'change');
+  setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
+  click(w, d.getElementById('btn-trip-save'));
+  const tripId = w.store.trips[0].id;
+  /* 天气：jsdom 无 fetch → Open-Meteo 请求失败，回退 CLIMATE 气候参考并标注来源 */
+  const wres = await w.loadDayWeather(w.getTrip(tripId), '2026-12-20', '北京');
+  check('天气失败回退到气候参考', !!wres && wres.source === 'climate', JSON.stringify(wres));
+  check('天气芯片标注气候参考非实时', d.getElementById('day-weather').innerHTML.includes('气候参考，非实时预报'));
+  /* 分享：jsdom 无 canvas 2d → toast 降级，不抛错 */
+  check('分享海报 jsdom 下不报错', (() => { try { w.shareTripPoster(); return true; } catch (e) { return false; } })());
+  /* 心愿单：收藏 → 加入行程 → 持久化 */
+  w.toggleWishlist('北京', '故宫');
+  check('心愿单收藏后可加入行程', w.isWishlisted('北京', '故宫'));
+  const before = w.getTrip(tripId).stops.length;
+  w.addWishlistToTrip(tripId, '北京', '故宫');
+  check('心愿单加入行程', w.getTrip(tripId).stops.length === before + 1 && w.getTrip(tripId).stops.some(s => s.place === '故宫'));
+  check('心愿单加入行程后持久化', JSON.parse(w.localStorage.getItem('gooh-travel-v1')).trips[0].stops.some(s => s.place === '故宫'));
+  /* 数据完整性（数据同事成果） */
+  check('SPOT_DETAIL 106 条且无“以现场为准”', Object.keys(w.SPOT_DETAIL).length === 106 && !JSON.stringify(w.SPOT_DETAIL).includes('以现场为准'));
+  check('HOTELS/CLIMATE 各 45 城', Object.keys(w.HOTELS).length === 45 && Object.keys(w.CLIMATE).length === 45);
+  check('补充实例零 console 错误（除 jsdom 无 canvas 的已知提示）',
+    errors.filter(e => e.indexOf('getContext') === -1 && e.indexOf('canvas') === -1).length === 0,
+    errors.slice(0, 3).join(' | '));
+})();
+
+asyncDone.then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
+});

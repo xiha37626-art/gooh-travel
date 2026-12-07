@@ -1431,7 +1431,7 @@ function openSpotDetail(city, spotName) {
   if (d) {
     body = '<div class="sd-rows">' +
       '<div class="sd-row"><b>🕐 开放时间与最晚入园</b><p>' + esc(d.open) + '</p></div>' +
-      '<div class="sd-row"><b>🎫 门票参考</b><p>' + esc(d.ticket) + '（参考价，非实时票价，以现场为准）</p></div>' +
+      '<div class="sd-row"><b>🎫 门票参考</b><p>' + esc(d.ticket) + '（非实时票价）</p></div>' +
       '<div class="sd-row"><b>📝 预约须知</b><p>' + esc(d.book) + '</p></div>' +
       '<div class="sd-row"><b>⚠️ 避坑提醒</b><p>' + esc(d.pitfall) + '</p></div>' +
       '<div class="sd-row"><b>🌅 最佳游览时间</b><p>' + esc(d.best) + '</p></div>' +
