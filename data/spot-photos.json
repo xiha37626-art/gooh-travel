@@ -1,0 +1,634 @@
+{
+ "故宫": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Beijing_Forbidden_City_Hall_of_Central_Harmony_terraces-20071018-RM-143613.jpg/960px-Beijing_Forbidden_City_Hall_of_Central_Harmony_terraces-20071018-RM-143613.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Reinhold Möller Ermell",
+  "title": "File:Beijing Forbidden City Hall of Central Harmony terraces-20071018-RM-143613.jpg",
+  "city": "北京"
+ },
+ "天安门广场": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Flower_basket_at_Tiananmen_Square_%2820241001120425%29.jpg/960px-Flower_basket_at_Tiananmen_Square_%2820241001120425%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "HoweyYuan",
+  "title": "File:Flower basket at Tiananmen Square (20241001120425).jpg",
+  "city": "北京"
+ },
+ "外滩": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Blue_hour_view_of_the_Bund_from_the_Shanghai_World_Financial_Center_dllu.jpg/960px-Blue_hour_view_of_the_Bund_from_the_Shanghai_World_Financial_Center_dllu.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Dllu",
+  "title": "File:Blue hour view of the Bund from the Shanghai World Financial Center dllu.jpg",
+  "city": "上海"
+ },
+ "东方明珠": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg/960px-Shanghai_Oriental_Pearl_Tower-20150516-RM-123453.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Ermell",
+  "title": "File:Shanghai Oriental Pearl Tower-20150516-RM-123453.jpg",
+  "city": "上海"
+ },
+ "广州塔": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Canton_Tower_20241027.jpg/960px-Canton_Tower_20241027.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Tim Wu",
+  "title": "File:Canton Tower 20241027.jpg",
+  "city": "广州"
+ },
+ "沙面岛": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/%E6%B2%99%E9%9D%A2%E5%B2%9B%2C_%E5%B9%BF%E5%B7%9E%2C_%E4%B8%AD%E5%9B%BD_%285237297999%29.jpg/960px-%E6%B2%99%E9%9D%A2%E5%B2%9B%2C_%E5%B9%BF%E5%B7%9E%2C_%E4%B8%AD%E5%9B%BD_%285237297999%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "yeowatzup",
+  "title": "File:沙面岛, 广州, 中国 (5237297999).jpg",
+  "city": "广州"
+ },
+ "世界之窗": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/%E9%95%BF%E6%B2%99%E4%B8%96%E7%95%8C%E4%B9%8B%E7%AA%97_-_panoramio_%289%29.jpg/960px-%E9%95%BF%E6%B2%99%E4%B8%96%E7%95%8C%E4%B9%8B%E7%AA%97_-_panoramio_%289%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "lzcytao",
+  "title": "File:长沙世界之窗 - panoramio (9).jpg",
+  "city": "深圳",
+  "note": "同名景点（深圳/长沙）共用一条：照片与坐标均取长沙世界之窗（SPOT_DETAIL 文案提到橘子洲）；深圳用户看到的将是长沙园区的照片，需实现组注意。"
+ },
+ "深圳湾公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/%E5%85%A8%E6%99%AF%E5%9B%BE_%E6%B7%B1%E5%9C%B3%E6%B9%BE%E5%85%AC%E5%9B%AD_%E8%BF%9C%E7%9C%8B%E9%A6%99%E6%B8%AF_-_By_%E7%A7%91%E6%8A%80%E5%B0%8F%E8%BE%9B_-_panoramio.jpg/960px-%E5%85%A8%E6%99%AF%E5%9B%BE_%E6%B7%B1%E5%9C%B3%E6%B9%BE%E5%85%AC%E5%9B%AD_%E8%BF%9C%E7%9C%8B%E9%A6%99%E6%B8%AF_-_By_%E7%A7%91%E6%8A%80%E5%B0%8F%E8%BE%9B_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "科技小辛",
+  "title": "File:全景图 深圳湾公园 远看香港 - By 科技小辛 - panoramio.jpg",
+  "city": "深圳"
+ },
+ "宽窄巷子": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/%E5%AE%BD%E7%AA%84%E5%B7%B7%E5%AD%90_-_panoramio.jpg/960px-%E5%AE%BD%E7%AA%84%E5%B7%B7%E5%AD%90_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "landagent",
+  "title": "File:宽窄巷子 - panoramio.jpg",
+  "city": "成都"
+ },
+ "大熊猫繁育研究基地": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Ailuropoda_melanoleuca_%28Panda_g%C3%A9ant%29_-_445.jpg/960px-Ailuropoda_melanoleuca_%28Panda_g%C3%A9ant%29_-_445.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Another one of my pictures:\n\n\n\nThis photograph was taken by Medium69 (William Cr",
+  "title": "File:Ailuropoda melanoleuca (Panda géant) - 445.jpg",
+  "city": "成都"
+ },
+ "解放碑": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/%E9%87%8D%E5%BA%86%E7%9A%84%E5%9C%B0%E6%A0%87-%E8%A7%A3%E6%94%BE%E7%A2%91_-_panoramio.jpg/960px-%E9%87%8D%E5%BA%86%E7%9A%84%E5%9C%B0%E6%A0%87-%E8%A7%A3%E6%94%BE%E7%A2%91_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Nyx Ning",
+  "title": "File:重庆的地标-解放碑 - panoramio.jpg",
+  "city": "重庆"
+ },
+ "洪崖洞": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/%E6%B4%AA%E5%B4%96%E6%B4%9E_-_Hongya_Cave_-_2015.04_-_panoramio.jpg/960px-%E6%B4%AA%E5%B4%96%E6%B4%9E_-_Hongya_Cave_-_2015.04_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "rheins",
+  "title": "File:洪崖洞 - Hongya Cave - 2015.04 - panoramio.jpg",
+  "city": "重庆"
+ },
+ "兵马俑": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Qin_Shihuang_Terracotta_Army%2C_Pit_1.jpg/960px-Qin_Shihuang_Terracotta_Army%2C_Pit_1.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Gary Todd",
+  "title": "File:Qin Shihuang Terracotta Army, Pit 1.jpg",
+  "city": "西安"
+ },
+ "大雁塔": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Giant_Wild_Goose_Pagoda%2C_Xi%27an%2C_May%2C_2018-1.jpg/960px-Giant_Wild_Goose_Pagoda%2C_Xi%27an%2C_May%2C_2018-1.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Alexey Komarov",
+  "title": "File:Giant Wild Goose Pagoda, Xi'an, May, 2018-1.jpg",
+  "city": "西安"
+ },
+ "西湖断桥": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/%E8%A5%BF%E6%B9%96%E6%96%AD%E6%A1%A5_-_panoramio.jpg/960px-%E8%A5%BF%E6%B9%96%E6%96%AD%E6%A1%A5_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "薄兰安",
+  "title": "File:西湖断桥 - panoramio.jpg",
+  "city": "杭州"
+ },
+ "灵隐寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Lingyin_Temple%2C_Hangzhou_20161003.jpg/960px-Lingyin_Temple%2C_Hangzhou_20161003.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Tyg728",
+  "title": "File:Lingyin Temple, Hangzhou 20161003.jpg",
+  "city": "杭州"
+ },
+ "中山陵": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/China-Nanjing_%282024%29_Mausoleum_of_Sun_Yat_Sen_%E4%B8%AD%E5%B1%B1%E9%99%B5_-_img_01.jpg/960px-China-Nanjing_%282024%29_Mausoleum_of_Sun_Yat_Sen_%E4%B8%AD%E5%B1%B1%E9%99%B5_-_img_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Chainwit.",
+  "title": "File:China-Nanjing (2024) Mausoleum of Sun Yat Sen 中山陵 - img 01.jpg",
+  "city": "南京"
+ },
+ "夫子庙": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/%E5%8D%97%E4%BA%AC%E5%A4%AB%E5%AD%90%E5%BA%99_-_panoramio.jpg/960px-%E5%8D%97%E4%BA%AC%E5%A4%AB%E5%AD%90%E5%BA%99_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Tiger@西北",
+  "title": "File:南京夫子庙 - panoramio.jpg",
+  "city": "南京"
+ },
+ "黄鹤楼": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Yellow_Crane_Tower_Park_%E9%BB%84%E9%B9%A4%E6%A5%BC%E5%85%AC%E5%9B%AD_-_panoramio.jpg/960px-Yellow_Crane_Tower_Park_%E9%BB%84%E9%B9%A4%E6%A5%BC%E5%85%AC%E5%9B%AD_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "lienyuan lee",
+  "title": "File:Yellow Crane Tower Park 黄鹤楼公园 - panoramio.jpg",
+  "city": "武汉"
+ },
+ "武汉长江大桥": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/%E6%AD%A6%E6%B1%89%E9%95%BF%E6%B1%9F%E5%A4%A7%E6%A1%A5.jpg/960px-%E6%AD%A6%E6%B1%89%E9%95%BF%E6%B1%9F%E5%A4%A7%E6%A1%A5.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Zhou Guanhuai",
+  "title": "File:武汉长江大桥.jpg",
+  "city": "武汉"
+ },
+ "橘子洲": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Orange_Isle_2021122625.jpg/960px-Orange_Isle_2021122625.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Huangdan2060",
+  "title": "File:Orange Isle 2021122625.jpg",
+  "city": "长沙"
+ },
+ "岳麓山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/%E5%B2%B3%E9%BA%93%E5%B1%B1_%2828832819154%29.jpg/960px-%E5%B2%B3%E9%BA%93%E5%B1%B1_%2828832819154%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Ting Chen",
+  "title": "File:岳麓山 (28832819154).jpg",
+  "city": "长沙"
+ },
+ "滇池": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/20260222_Kunming_Dianchi_Lake_09.jpg/960px-20260222_Kunming_Dianchi_Lake_09.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Ngguls",
+  "title": "File:20260222 Kunming Dianchi Lake 09.jpg",
+  "city": "昆明"
+ },
+ "石林": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/2011_%E4%BA%91%E5%8D%97%E7%9F%B3%E6%9E%97_-_panoramio.jpg/960px-2011_%E4%BA%91%E5%8D%97%E7%9F%B3%E6%9E%97_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "张元柏",
+  "title": "File:2011 云南石林 - panoramio.jpg",
+  "city": "昆明"
+ },
+ "大理古城": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/20260223_Dali_Old_Town_05.jpg/960px-20260223_Dali_Old_Town_05.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Ngguls",
+  "title": "File:20260223 Dali Old Town 05.jpg",
+  "city": "大理"
+ },
+ "洱海": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Erhai_%28Lake%29_%E6%B4%B1%E6%B5%B7%2C_Yunnan%2C_China.jpg/960px-Erhai_%28Lake%29_%E6%B4%B1%E6%B5%B7%2C_Yunnan%2C_China.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "David Petit",
+  "title": "File:Erhai (Lake) 洱海, Yunnan, China.jpg",
+  "city": "大理"
+ },
+ "丽江古城": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/1_lijiang_old_town_night.jpg/960px-1_lijiang_old_town_night.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "chensiyuan",
+  "title": "File:1 lijiang old town night.jpg",
+  "city": "丽江"
+ },
+ "玉龙雪山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Jade_Dragon_Snow_Mountain_20260221-1.jpg/960px-Jade_Dragon_Snow_Mountain_20260221-1.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "ShuQizhe",
+  "title": "File:Jade Dragon Snow Mountain 20260221-1.jpg",
+  "city": "丽江"
+ },
+ "鼓浪屿": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Woman_crossing_a_bridge_on_Gulangyu_Island%2C_Xiamen%2C_China_-_%E9%BC%93%E6%B5%AA%E5%B1%BF%2C_%E5%8E%A6%E9%97%A8%EF%BC%8C%E4%B8%AD%E5%9B%BD_%2816114158191%29.jpg/960px-Woman_crossing_a_bridge_on_Gulangyu_Island%2C_Xiamen%2C_China_-_%E9%BC%93%E6%B5%AA%E5%B1%BF%2C_%E5%8E%A6%E9%97%A8%EF%BC%8C%E4%B8%AD%E5%9B%BD_%2816114158191%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Romain Pontida",
+  "title": "File:Woman crossing a bridge on Gulangyu Island, Xiamen, China - 鼓浪屿, 厦门，中国 (16114158191).jpg",
+  "city": "厦门"
+ },
+ "曾厝垵": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/%E5%8E%A6%E9%97%A8%E5%B8%82%E6%AD%8C%E4%BB%94%E6%88%8F%E5%89%A7%E5%9B%A2_%E6%9B%BE%E5%8E%9D%E5%9E%B5.jpg/960px-%E5%8E%A6%E9%97%A8%E5%B8%82%E6%AD%8C%E4%BB%94%E6%88%8F%E5%89%A7%E5%9B%A2_%E6%9B%BE%E5%8E%9D%E5%9E%B5.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Sojay",
+  "title": "File:厦门市歌仔戏剧团 曾厝垵.jpg",
+  "city": "厦门",
+  "note": "弱匹配：Commons 上唯一的 曾厝垵 实拍是歌仔戏社区演出照，非村落街景；Openverse 有 73 张同名 Flickr 照但均为 BY-NC-SA 许可，未采用。"
+ },
+ "栈桥": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/%E9%9D%92%E5%B2%9B%E6%A0%88%E6%A1%A5-20160719.jpg/960px-%E9%9D%92%E5%B2%9B%E6%A0%88%E6%A1%A5-20160719.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Antigng",
+  "title": "File:青岛栈桥-20160719.jpg",
+  "city": "青岛"
+ },
+ "八大关": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/%E5%85%AB%E5%A4%A7%E5%85%B3%E5%88%AB%E5%A2%85.jpg/960px-%E5%85%AB%E5%A4%A7%E5%85%B3%E5%88%AB%E5%A2%85.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Leben from Qingdao, China",
+  "title": "File:八大关别墅.jpg",
+  "city": "青岛"
+ },
+ "五大道": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/%E4%BA%94%E5%A4%A7%E9%81%93%E5%85%AC%E9%A6%86.jpg/960px-%E4%BA%94%E5%A4%A7%E9%81%93%E5%85%AC%E9%A6%86.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "KangTyngrwey",
+  "title": "File:五大道公馆.jpg",
+  "city": "天津"
+ },
+ "天津之眼": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Tianjin_Eye_20160514.jpg/960px-Tianjin_Eye_20160514.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "JULIANISME",
+  "title": "File:Tianjin Eye 20160514.jpg",
+  "city": "天津"
+ },
+ "拙政园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/07.%E6%8B%99%E6%94%BF%E5%9B%AD%E5%BB%8A%E6%AA%90.jpg/960px-07.%E6%8B%99%E6%94%BF%E5%9B%AD%E5%BB%8A%E6%AA%90.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Wynn zheng",
+  "title": "File:07.拙政园廊檐.jpg",
+  "city": "苏州"
+ },
+ "平江路": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/A_gallery_bridge_in_Pingjiang_Road%2C_Gusu%2C_Suzhou%2C_Jiangsu%2C_China%2C_215000.jpg/960px-A_gallery_bridge_in_Pingjiang_Road%2C_Gusu%2C_Suzhou%2C_Jiangsu%2C_China%2C_215000.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "song songroov",
+  "title": "File:A gallery bridge in Pingjiang Road, Gusu, Suzhou, Jiangsu, China, 215000.jpg",
+  "city": "苏州"
+ },
+ "维多利亚港": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/International_Commerce_Centre_on_Victoria_Harbour.jpg/960px-International_Commerce_Centre_on_Victoria_Harbour.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Wilfredo Rodríguez (Wilfredor)",
+  "title": "File:International Commerce Centre on Victoria Harbour.jpg",
+  "city": "香港"
+ },
+ "太平山顶": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Victoria_Peak_Garden_202004.jpg/960px-Victoria_Peak_Garden_202004.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Streetdeck",
+  "title": "File:Victoria Peak Garden 202004.jpg",
+  "city": "香港"
+ },
+ "大三巴牌坊": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Ruins_of_St_Paul_%E5%A4%A7%E4%B8%89%E5%B7%B4%E7%89%8C%E5%9D%8A_-_panoramio.jpg/960px-Ruins_of_St_Paul_%E5%A4%A7%E4%B8%89%E5%B7%B4%E7%89%8C%E5%9D%8A_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "lienyuan lee",
+  "title": "File:Ruins of St Paul 大三巴牌坊 - panoramio.jpg",
+  "city": "澳门"
+ },
+ "威尼斯人": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/%E6%BE%B3%E9%97%A8-%E5%A8%81%E5%B0%BC%E6%96%AF%E4%BA%BA%E5%BA%A6%E5%81%87%E6%9D%91.%E5%A4%A7%E5%8E%85_-_panoramio.jpg/960px-%E6%BE%B3%E9%97%A8-%E5%A8%81%E5%B0%BC%E6%96%AF%E4%BA%BA%E5%BA%A6%E5%81%87%E6%9D%91.%E5%A4%A7%E5%8E%85_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Nyx Ning",
+  "title": "File:澳门-威尼斯人度假村.大厅 - panoramio.jpg",
+  "city": "澳门"
+ },
+ "亚龙湾": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Yalong_Bay_from_hotel.JPG/960px-Yalong_Bay_from_hotel.JPG",
+  "credit": "Wikimedia Commons",
+  "author": "Phillip Hong",
+  "title": "File:Yalong Bay from hotel.JPG",
+  "city": "三亚"
+ },
+ "蜈支洲岛": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/%E8%9C%88%E6%94%AF%E6%B4%B2%E5%B2%9B_-_panoramio_-_zhanyoun.jpg/960px-%E8%9C%88%E6%94%AF%E6%B4%B2%E5%B2%9B_-_panoramio_-_zhanyoun.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "zhanyoun",
+  "title": "File:蜈支洲岛 - panoramio - zhanyoun.jpg",
+  "city": "三亚"
+ },
+ "冰雪大世界": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/%E5%93%88%E5%B0%94%E6%BB%A8%E5%86%B0%E9%9B%AA%E5%A4%A7%E4%B8%96%E7%95%8C.jpg/960px-%E5%93%88%E5%B0%94%E6%BB%A8%E5%86%B0%E9%9B%AA%E5%A4%A7%E4%B8%96%E7%95%8C.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "EditQ",
+  "title": "File:哈尔滨冰雪大世界.jpg",
+  "city": "哈尔滨"
+ },
+ "中央大街": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Zhongyang_Avenue%2C_Harbin_%E5%93%88%E7%88%BE%E6%BF%B1%E4%B8%AD%E5%A4%AE%E5%A4%A7%E8%A1%97_-_panoramio.jpg/960px-Zhongyang_Avenue%2C_Harbin_%E5%93%88%E7%88%BE%E6%BF%B1%E4%B8%AD%E5%A4%AE%E5%A4%A7%E8%A1%97_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "lienyuan lee",
+  "title": "File:Zhongyang Avenue, Harbin 哈爾濱中央大街 - panoramio.jpg",
+  "city": "哈尔滨"
+ },
+ "沈阳故宫": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Shenyang_Imperial_Palace_Museum_24405-Shenyang_%2849051720423%29.jpg/960px-Shenyang_Imperial_Palace_Museum_24405-Shenyang_%2849051720423%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "xiquinhosilva",
+  "title": "File:Shenyang Imperial Palace Museum 24405-Shenyang (49051720423).jpg",
+  "city": "沈阳"
+ },
+ "北陵公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Beiling_Park_005.JPG/960px-Beiling_Park_005.JPG",
+  "credit": "Wikimedia Commons",
+  "author": "Geraldshields11",
+  "title": "File:Beiling Park 005.JPG",
+  "city": "沈阳"
+ },
+ "趵突泉": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Baotu_spring_park_pavilion-20150519-RM-180002.jpg/960px-Baotu_spring_park_pavilion-20150519-RM-180002.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Ermell",
+  "title": "File:Baotu spring park pavilion-20150519-RM-180002.jpg",
+  "city": "济南"
+ },
+ "大明湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/%E5%A4%A7%E6%98%8E%E6%B9%962019.jpg/960px-%E5%A4%A7%E6%98%8E%E6%B9%962019.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Suginami",
+  "title": "File:大明湖2019.jpg",
+  "city": "济南"
+ },
+ "少林寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/20241103_Bell_Tower_of_Shaolin_Temple_with_Ginkgo_Tree.jpg/960px-20241103_Bell_Tower_of_Shaolin_Temple_with_Ginkgo_Tree.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Windmemories",
+  "title": "File:20241103 Bell Tower of Shaolin Temple with Ginkgo Tree.jpg",
+  "city": "郑州"
+ },
+ "河南博物院": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/20210220_Henan_Museum_-_main_hall_01.jpg/960px-20210220_Henan_Museum_-_main_hall_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Windmemories",
+  "title": "File:20210220 Henan Museum - main hall 01.jpg",
+  "city": "郑州"
+ },
+ "三坊七巷": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/20251101_%E4%B8%89%E5%9D%8A%E4%B8%83%E5%B7%B7_%E8%A1%A3%E9%94%A6%E5%9D%8A%E6%B0%B4%E6%A6%AD%E6%88%8F%E5%8F%B0_01.jpg/960px-20251101_%E4%B8%89%E5%9D%8A%E4%B8%83%E5%B7%B7_%E8%A1%A3%E9%94%A6%E5%9D%8A%E6%B0%B4%E6%A6%AD%E6%88%8F%E5%8F%B0_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "FradonStar",
+  "title": "File:20251101 三坊七巷 衣锦坊水榭戏台 01.jpg",
+  "city": "福州"
+ },
+ "鼓山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/%E9%BC%93%E5%B1%B1%E6%85%88%E6%BF%9F%E5%AE%AE.jpg/960px-%E9%BC%93%E5%B1%B1%E6%85%88%E6%BF%9F%E5%AE%AE.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Sean Chiu",
+  "title": "File:鼓山慈濟宮.jpg",
+  "city": "福州"
+ },
+ "滕王阁": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/%E5%8D%97%E6%98%8C%E6%BB%95%E7%8E%8B%E9%98%81.jpg/960px-%E5%8D%97%E6%98%8C%E6%BB%95%E7%8E%8B%E9%98%81.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "上海道台",
+  "title": "File:南昌滕王阁.jpg",
+  "city": "南昌"
+ },
+ "八一起义纪念馆": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/%E5%8D%97%E6%98%8C%E5%85%AB%E4%B8%80%E8%B5%B7%E4%B9%89%E7%BA%AA%E5%BF%B5%E9%A6%86%E5%BB%BA%E7%AD%91_01.jpg/960px-%E5%8D%97%E6%98%8C%E5%85%AB%E4%B8%80%E8%B5%B7%E4%B9%89%E7%BA%AA%E5%BF%B5%E9%A6%86%E5%BB%BA%E7%AD%91_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Liuxingy",
+  "title": "File:南昌八一起义纪念馆建筑 01.jpg",
+  "city": "南昌"
+ },
+ "黔灵山公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/%E7%8C%B4%E7%90%83%E5%B4%9B%E8%B5%B7%EF%BC%8C%E9%BB%94%E7%81%B5%E5%B1%B1%E5%85%AC%E5%9B%AD_Monkeys%2C_GuiYang_20-04-12_-_panoramio.jpg/960px-%E7%8C%B4%E7%90%83%E5%B4%9B%E8%B5%B7%EF%BC%8C%E9%BB%94%E7%81%B5%E5%B1%B1%E5%85%AC%E5%9B%AD_Monkeys%2C_GuiYang_20-04-12_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "jaysonh",
+  "title": "File:猴球崛起，黔灵山公园 Monkeys, GuiYang 20-04-12 - panoramio.jpg",
+  "city": "贵阳"
+ },
+ "甲秀楼": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/%E7%94%B2%E7%A7%80%E6%A5%BC%2C_%E8%B4%B5%E5%B7%9E_202403.jpg/960px-%E7%94%B2%E7%A7%80%E6%A5%BC%2C_%E8%B4%B5%E5%B7%9E_202403.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "FN-082",
+  "title": "File:甲秀楼, 贵州 202403.jpg",
+  "city": "贵阳"
+ },
+ "黄河铁桥": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/%E5%85%B0%E5%B7%9E%E9%BB%84%E6%B2%B3%E9%93%81%E6%A1%A5_01.jpg/960px-%E5%85%B0%E5%B7%9E%E9%BB%84%E6%B2%B3%E9%93%81%E6%A1%A5_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Pandasea",
+  "title": "File:兰州黄河铁桥 01.jpg",
+  "city": "兰州"
+ },
+ "白塔山公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/%E5%85%B0%E5%B7%9E%E7%99%BD%E5%A1%94%E5%B1%B1%E5%85%AC%E5%9B%AD.jpg/960px-%E5%85%B0%E5%B7%9E%E7%99%BD%E5%A1%94%E5%B1%B1%E5%85%AC%E5%9B%AD.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Liuxingy",
+  "title": "File:兰州白塔山公园.jpg",
+  "city": "兰州"
+ },
+ "天山天池": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/%E5%A4%A9%E5%B1%B1%E5%A4%A9%E6%B1%A001.jpg/960px-%E5%A4%A9%E5%B1%B1%E5%A4%A9%E6%B1%A001.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Newbamboo",
+  "title": "File:天山天池01.jpg",
+  "city": "乌鲁木齐"
+ },
+ "红山公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/%E6%96%B0%E7%96%86%E4%B9%8C%E9%B2%81%E6%9C%A8%E9%BD%90%E7%BA%A2%E5%B1%B1%E5%85%AC%E5%9B%AD%E7%9A%84%E5%B1%B1_-_panoramio.jpg/960px-%E6%96%B0%E7%96%86%E4%B9%8C%E9%B2%81%E6%9C%A8%E9%BD%90%E7%BA%A2%E5%B1%B1%E5%85%AC%E5%9B%AD%E7%9A%84%E5%B1%B1_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "陈琛",
+  "title": "File:新疆乌鲁木齐红山公园的山 - panoramio.jpg",
+  "city": "乌鲁木齐"
+ },
+ "天一阁": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/%E5%A4%A9%E4%B8%80%E9%98%81.jpg/960px-%E5%A4%A9%E4%B8%80%E9%98%81.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Shizhao",
+  "title": "File:天一阁.jpg",
+  "city": "宁波"
+ },
+ "东钱湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/A_dock_besides_Dongqian_Lake.jpg/960px-A_dock_besides_Dongqian_Lake.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Siyuwj",
+  "title": "File:A dock besides Dongqian Lake.jpg",
+  "city": "宁波"
+ },
+ "鼋头渚": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/%E6%97%A0%E9%94%A1%E9%BC%8B%E5%A4%B4%E6%B8%9A%2C_2007-01-02.jpg/960px-%E6%97%A0%E9%94%A1%E9%BC%8B%E5%A4%B4%E6%B8%9A%2C_2007-01-02.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "江上清风1961",
+  "title": "File:无锡鼋头渚, 2007-01-02.jpg",
+  "city": "无锡"
+ },
+ "灵山大佛": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Grand_Buddha_at_Ling_Shan_%2801%29.jpg/960px-Grand_Buddha_at_Ling_Shan_%2801%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Mike",
+  "title": "File:Grand Buddha at Ling Shan (01).jpg",
+  "city": "无锡"
+ },
+ "瘦西湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Slender_West_Lake_%E7%98%A6%E8%A5%BF%E6%B9%96_%285811418163%29.jpg/960px-Slender_West_Lake_%E7%98%A6%E8%A5%BF%E6%B9%96_%285811418163%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Caitriana Nicholson from 北京 ~ Beijing, 中国 ~ China",
+  "title": "File:Slender West Lake 瘦西湖 (5811418163).jpg",
+  "city": "扬州"
+ },
+ "个园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/%E4%B8%AA%E5%9B%AD-%E5%81%87%E5%B1%B1%2C_2009-01-29.jpg/960px-%E4%B8%AA%E5%9B%AD-%E5%81%87%E5%B1%B1%2C_2009-01-29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "江上清风1961",
+  "title": "File:个园-假山, 2009-01-29.jpg",
+  "city": "扬州"
+ },
+ "开元寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/%E6%B3%89%E5%B7%9E_%E5%BC%80%E5%85%83%E5%AF%BA_-_panoramio.jpg/960px-%E6%B3%89%E5%B7%9E_%E5%BC%80%E5%85%83%E5%AF%BA_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "wanghongliu",
+  "title": "File:泉州 开元寺 - panoramio.jpg",
+  "city": "泉州"
+ },
+ "清净寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/%E6%B3%89%E5%B7%9E%E6%B8%85%E5%87%80%E5%AF%BA1.jpg/960px-%E6%B3%89%E5%B7%9E%E6%B8%85%E5%87%80%E5%AF%BA1.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "向史公哲曰",
+  "title": "File:泉州清净寺1.jpg",
+  "city": "泉州"
+ },
+ "象鼻山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Elephant_Trunk_Hill%2C_2018.jpg/960px-Elephant_Trunk_Hill%2C_2018.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Sevgonlernassau",
+  "title": "File:Elephant Trunk Hill, 2018.jpg",
+  "city": "桂林"
+ },
+ "两江四湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/2007%E5%B9%B410%E6%9C%88%E6%A1%82%E6%9E%97%E4%B8%A4%E6%B1%9F%E5%9B%9B%E6%B9%96_%281504594903%29.jpg/960px-2007%E5%B9%B410%E6%9C%88%E6%A1%82%E6%9E%97%E4%B8%A4%E6%B1%9F%E5%9B%9B%E6%B9%96_%281504594903%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "drnan tu from Shenzhen, China",
+  "title": "File:2007年10月桂林两江四湖 (1504594903).jpg",
+  "city": "桂林"
+ },
+ "张家界国家森林公园": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Zhangjiajie_National_Forest_Park_%E5%BC%A0%E5%AE%B6%E7%95%8C%E5%9B%BD%E5%AE%B6%E6%A3%AE%E6%9E%97%E5%85%AC%E5%9B%AD%2C_Hunan%2C_2023_%2852669865292%29.jpg/960px-Zhangjiajie_National_Forest_Park_%E5%BC%A0%E5%AE%B6%E7%95%8C%E5%9B%BD%E5%AE%B6%E6%A3%AE%E6%9E%97%E5%85%AC%E5%9B%AD%2C_Hunan%2C_2023_%2852669865292%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "JL Cogburn",
+  "title": "File:Zhangjiajie National Forest Park 张家界国家森林公园, Hunan, 2023 (52669865292).jpg",
+  "city": "张家界"
+ },
+ "天门山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Zhangjiajie_from_Tianmen_Mountain_01.jpg/960px-Zhangjiajie_from_Tianmen_Mountain_01.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Codas",
+  "title": "File:Zhangjiajie from Tianmen Mountain 01.jpg",
+  "city": "张家界"
+ },
+ "龙门石窟": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/27333-Luoyang%2C_Longmen_Grottoes.jpg/960px-27333-Luoyang%2C_Longmen_Grottoes.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "xiquinhosilva",
+  "title": "File:27333-Luoyang, Longmen Grottoes.jpg",
+  "city": "洛阳"
+ },
+ "白马寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/2011-06_White_Horse_Temple_03.jpg/960px-2011-06_White_Horse_Temple_03.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Gary Todd",
+  "title": "File:2011-06 White Horse Temple 03.jpg",
+  "city": "洛阳"
+ },
+ "蓬莱阁": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/%E8%93%AC%E8%8E%B1_%E8%93%AC%E8%8E%B1%E9%98%81%E6%99%AF%E5%8C%BA.jpg/960px-%E8%93%AC%E8%8E%B1_%E8%93%AC%E8%8E%B1%E9%98%81%E6%99%AF%E5%8C%BA.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Liuxingy",
+  "title": "File:蓬莱 蓬莱阁景区.jpg",
+  "city": "烟台"
+ },
+ "长岛": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/%E7%83%9F%E5%8F%B0%E9%95%BF%E5%B2%9B-%E5%8D%97%E9%95%BF%E5%B1%B1%E5%B2%9B.JPG/960px-%E7%83%9F%E5%8F%B0%E9%95%BF%E5%B2%9B-%E5%8D%97%E9%95%BF%E5%B1%B1%E5%B2%9B.JPG",
+  "credit": "Wikimedia Commons",
+  "author": "No machine-readable author provided. Lycoo assumed (based on copyright claims).",
+  "title": "File:烟台长岛-南长山岛.JPG",
+  "city": "烟台"
+ },
+ "布达拉宫": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Courtyard_of_the_Potala_Palace_in_Lhasa%2C_Tibet.jpg/960px-Courtyard_of_the_Potala_Palace_in_Lhasa%2C_Tibet.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Jan Kranendonk (https://www.jankranendonk.nl)",
+  "title": "File:Courtyard of the Potala Palace in Lhasa, Tibet.jpg",
+  "city": "拉萨"
+ },
+ "大昭寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Buddhist_icons_on_the_roof_of_the_Jokhang_temple_in_Lhasa%2C_Tibet.jpg/960px-Buddhist_icons_on_the_roof_of_the_Jokhang_temple_in_Lhasa%2C_Tibet.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Jan Kranendonk (https://www.jankranendonk.nl)",
+  "title": "File:Buddhist icons on the roof of the Jokhang temple in Lhasa, Tibet.jpg",
+  "city": "拉萨"
+ },
+ "塔尔寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/A_Temple_in_Kumbum_Monastery.jpg/960px-A_Temple_in_Kumbum_Monastery.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Charlie fong",
+  "title": "File:A Temple in Kumbum Monastery.jpg",
+  "city": "西宁"
+ },
+ "青海湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/%E9%9D%92%E6%B5%B7%E6%B9%96%E8%88%AA%E6%8B%8D.jpg/960px-%E9%9D%92%E6%B5%B7%E6%B9%96%E8%88%AA%E6%8B%8D.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "三猎",
+  "title": "File:青海湖航拍.jpg",
+  "city": "西宁"
+ },
+ "大召寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Dazhao_Temple_20230730.jpg/960px-Dazhao_Temple_20230730.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Huangdan2060",
+  "title": "File:Dazhao Temple 20230730.jpg",
+  "city": "呼和浩特"
+ },
+ "昭君墓": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Zhaojun_Tomb_13.jpg/960px-Zhaojun_Tomb_13.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Thebrainchamber1",
+  "title": "File:Zhaojun Tomb 13.jpg",
+  "city": "呼和浩特"
+ },
+ "云冈石窟": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Yungang_Grottoes_04.jpg/960px-Yungang_Grottoes_04.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Steve Cadman from London, U.K.",
+  "title": "File:Yungang Grottoes 04.jpg",
+  "city": "大同"
+ },
+ "悬空寺": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/View_from_Xu%C3%A1nkong_temple%2C_near_Datong%2C_Shanxi%2C_China_-_%E6%82%AC%E7%A9%BA%E5%AF%BA%EF%BC%8C%E5%A4%A7%E5%90%8C%EF%BC%8C%E5%B1%B1%E8%A5%BF%EF%BC%8C%E4%B8%AD%E5%9B%BD_%2810225734644%29.jpg/960px-View_from_Xu%C3%A1nkong_temple%2C_near_Datong%2C_Shanxi%2C_China_-_%E6%82%AC%E7%A9%BA%E5%AF%BA%EF%BC%8C%E5%A4%A7%E5%90%8C%EF%BC%8C%E5%B1%B1%E8%A5%BF%EF%BC%8C%E4%B8%AD%E5%9B%BD_%2810225734644%29.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Romain Pontida",
+  "title": "File:View from Xuánkong temple, near Datong, Shanxi, China - 悬空寺，大同，山西，中国 (10225734644).jpg",
+  "city": "大同"
+ },
+ "宝塔山": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/%E5%AE%9D%E5%A1%94%E5%B1%B1%E7%9C%8B%E5%BB%B6%E5%AE%89%E5%B8%82_1.jpg/960px-%E5%AE%9D%E5%A1%94%E5%B1%B1%E7%9C%8B%E5%BB%B6%E5%AE%89%E5%B8%82_1.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "H2v5o68z",
+  "title": "File:宝塔山看延安市 1.jpg",
+  "city": "延安"
+ },
+ "杨家岭": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/%E5%AE%9D%E5%A1%94_%E6%9D%A8%E5%AE%B6%E5%B2%AD%E9%9D%A9%E5%91%BD%E6%97%A7%E5%9D%80_09.jpg/960px-%E5%AE%9D%E5%A1%94_%E6%9D%A8%E5%AE%B6%E5%B2%AD%E9%9D%A9%E5%91%BD%E6%97%A7%E5%9D%80_09.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Liuxingy",
+  "title": "File:宝塔 杨家岭革命旧址 09.jpg",
+  "city": "延安"
+ },
+ "南湖": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/%E5%98%89%E5%85%B4%E5%8D%97%E6%B9%96%2C_2021-10-30_03.jpg/960px-%E5%98%89%E5%85%B4%E5%8D%97%E6%B9%96%2C_2021-10-30_03.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Siyuwj",
+  "title": "File:嘉兴南湖, 2021-10-30 03.jpg",
+  "city": "嘉兴"
+ },
+ "乌镇": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Aerial_panorama_of_Wuzhen_%E4%B9%8C%E9%95%87_Water_Town._December_2023.jpg/960px-Aerial_panorama_of_Wuzhen_%E4%B9%8C%E9%95%87_Water_Town._December_2023.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "Wanderingchina",
+  "title": "File:Aerial panorama of Wuzhen 乌镇 Water Town. December 2023.jpg",
+  "city": "嘉兴"
+ },
+ "黄山风景区": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Huangshan_mist_20141109.jpg/960px-Huangshan_mist_20141109.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "颐园居",
+  "title": "File:Huangshan mist 20141109.jpg",
+  "city": "黄山"
+ },
+ "宏村": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Hongcun_%E5%AE%8F%E6%9D%91_-_panoramio.jpg/960px-Hongcun_%E5%AE%8F%E6%9D%91_-_panoramio.jpg",
+  "credit": "Wikimedia Commons",
+  "author": "lienyuan lee",
+  "title": "File:Hongcun 宏村 - panoramio.jpg",
+  "city": "黄山"
+ }
+}

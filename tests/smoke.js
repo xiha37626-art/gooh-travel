@@ -605,7 +605,7 @@ const asyncDone4 = (async () => {
   let fetchCalls = 0;
   function okJson(obj) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(obj); } }); }
   function mockFetchOk(url) {
-    fetchCalls++;
+    if (String(url).indexOf('nominatim') > -1 || String(url).indexOf('wikipedia') > -1) fetchCalls++; /* 只计两个查询源；v1.3.4 的 data/*.json 懒加载不计入 */
     if (String(url).indexOf('nominatim') > -1) return okJson([{ display_name: '什刹海, 西城区, 北京市, 中国', type: 'water', lat: '39.94', lon: '116.39' }]);
     if (String(url).indexOf('wikipedia') > -1) return okJson({ type: 'standard', title: '什刹海', extract: '什刹海是北京市西城区的一个湖泊，周围有许多胡同和酒吧。' });
     return Promise.reject(new Error('unexpected url ' + url));
@@ -636,7 +636,7 @@ const asyncDone4 = (async () => {
   w.closeSheet('sheet-spot');
   /* 维基失败、Nominatim 成功：部分成功仍展示 */
   w.fetch = function (url) {
-    fetchCalls++;
+    if (String(url).indexOf('nominatim') > -1) fetchCalls++;
     if (String(url).indexOf('nominatim') > -1) return okJson([{ display_name: '前海, 西城区, 北京市, 中国', type: 'water', lat: '39.94', lon: '116.38' }]);
     return Promise.resolve({ ok: false, status: 404, json: function () { return Promise.resolve({}); } });
   };
@@ -647,7 +647,7 @@ const asyncDone4 = (async () => {
   check('单源成功时简介写未查询到', body2.includes('未查询到简介'));
   w.closeSheet('sheet-spot');
   /* 全部源失败：显示重试入口，绝不空白 */
-  w.fetch = function () { fetchCalls++; return Promise.reject(new Error('offline')); };
+  w.fetch = function (url) { if (String(url).indexOf('nominatim') > -1 || String(url).indexOf('wikipedia') > -1) fetchCalls++; return Promise.reject(new Error('offline')); };
   fetchCalls = 0;
   await w.openSpotDetail('北京', '后海');
   const body3 = d.getElementById('spot-detail-body').innerHTML;
@@ -825,7 +825,257 @@ const asyncDone6 = (async () => {
 })();
 
 
-Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5, asyncDone6]).then(() => {
+/* ---------- 实例 G：v1.3.4 第二阶段（地图路线视图 / 真实照片 / 无评分 / 旧数据迁移） ---------- */
+const asyncDone7 = (async () => {
+  const { w, errors, capAppMock } = makeDom(null, { capAppMock: true });
+  const d = w.document;
+  w.ANIM_MS = 0; /* 返回键断言同步 */
+  function dstr(off) { const t = new Date(); t.setDate(t.getDate() + off); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  function respJson(obj) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(obj); }, text: function () { return Promise.resolve(JSON.stringify(obj)); } }); }
+  /* Leaflet 桩：只实现 app.js 用到的最小 API 面（map/tileLayer/divIcon/marker/polyline/latLngBounds） */
+  function makeLeafletStub() {
+    function makeLayer() {
+      return {
+        _handlers: {},
+        on(ev, fn) { (this._handlers[ev] = this._handlers[ev] || []).push(fn); return this; },
+        addTo(map) { if (map && map._layers) map._layers.push(this); return this; },
+        fire(ev) { (this._handlers[ev] || []).forEach(function (f) { f(); }); }
+      };
+    }
+    const maps = [];
+    return {
+      maps,
+      map(id, opts) {
+        const m = {
+          _layers: [], _center: [39.9, 116.4], _zoom: 10, _fitBounds: null, _invalidated: 0,
+          setView(c, z) { this._center = c; this._zoom = z; return this; },
+          fitBounds(b, opts) { this._fitBounds = b; return this; },
+          panTo(c, opts) { this._center = c; return this; },
+          invalidateSize() { this._invalidated++; return this; },
+          removeLayer(l) { const i = this._layers.indexOf(l); if (i > -1) this._layers.splice(i, 1); return this; }
+        };
+        maps.push(m); return m;
+      },
+      tileLayer(url, opts) { const l = makeLayer(); l._url = url; l._opts = opts; return l; },
+      divIcon(opts) { return { _html: opts.html, _opts: opts }; },
+      marker(latlng, opts) {
+        const mk = {
+          _latlng: latlng, _icon: opts && opts.icon, _h: {},
+          on(ev, fn) { this._h[ev] = fn; return this; },
+          addTo(map) { map._layers.push(this); return this; },
+          getLatLng() { return { lat: this._latlng[0], lng: this._latlng[1] }; },
+          setIcon(ic) { this._icon = ic; return this; },
+          click() { if (this._h.click) this._h.click(); }
+        };
+        return mk;
+      },
+      polyline(pts, opts) { const l = makeLayer(); l._pts = pts; l._opts = opts; return l; },
+      latLngBounds(arr) { return { _arr: arr, isValid() { return arr.length > 0; } }; }
+    };
+  }
+  const coordsFixture = {
+    '故宫': { lat: 39.9173, lng: 116.3908, source: 'nominatim', city: '北京' },
+    '颐和园': { lat: 39.9999, lng: 116.2755, source: 'nominatim', city: '北京' },
+    '八达岭长城': { lat: 40.3592, lng: 116.0206, source: 'nominatim', city: '北京' },
+    '八一起义纪念馆': { lat: 28.6822, lng: 115.8582, source: 'city-center', city: '南昌' }
+  };
+  const photosFixture = {
+    '故宫': { url: 'https://example.com/gugong.jpg', credit: 'Wikimedia Commons', author: '测试作者', title: 'File:Gugong.jpg', city: '北京' }
+  };
+  w.fetch = function (url) {
+    url = String(url);
+    if (url.indexOf('spot-coords.json') > -1) return respJson(coordsFixture);
+    if (url.indexOf('spot-photos.json') > -1) return respJson(photosFixture);
+    return Promise.reject(new Error('offline'));
+  };
+
+  /* ---- G1：数据层（调研坐标优先，city-center 不精确，同名按城市匹配） ---- */
+  const loaded = await w.loadSpotData();
+  check('坐标数据加载：376 条接口，fixture 4 条', !!loaded.coords && loaded.coords['故宫'] && loaded.coords['故宫'].lat === 39.9173);
+  check('照片数据加载：fixture 1 条', !!loaded.photos && loaded.photos['故宫'] && loaded.photos['故宫'].author === '测试作者');
+  check('调研坐标优先于城市库坐标', (() => { const c = w.spotCoordFor({ place: '故宫', city: '北京' }); return c && Math.abs(c.lat - 39.9173) < 1e-9 && c.precise === true && c.source === 'nominatim'; })());
+  check('city-center 坐标标记为不精确', (() => { const c = w.spotCoordFor({ place: '八一起义纪念馆', city: '南昌' }); return c && c.precise === false && c.source === 'city-center'; })());
+  check('同名景点城市对不上不用该条', w.spotCoordLookup('故宫', '深圳') === null);
+  check('照片按名 + 城市匹配', (() => { const p = w.spotPhotoLookup('故宫', '北京'); return p && p.url === 'https://example.com/gugong.jpg' && p.author === '测试作者'; })());
+  check('无照片返回 null（占位图逻辑）', w.spotPhotoLookup('天安门广场', '北京') === null);
+  check('距离文案：不足 1km 显示米', w.fmtLegKm(0.918) === '918m' && w.fmtLegKm(0.05) === '50m');
+  check('距离文案：1km 以上保留 2 位小数', w.fmtLegKm(30.75) === '30.75km' && w.fmtLegKm(55.11) === '55.11km');
+
+  /* ---- G2：地图模型（纯函数） ---- */
+  w.openNewTrip();
+  setInput(w, d.querySelector('#f-city-list .city-name'), '北京', 'change');
+  setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
+  click(w, d.getElementById('btn-trip-save'));
+  const tripId = w.store.trips[0].id;
+  const tG = w.getTrip(tripId);
+  tG.end = '2026-12-21';
+  tG.stops = [
+    { id: 's1', date: '2026-12-20', time: '09:00', place: '故宫', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's2', date: '2026-12-20', time: '11:00', place: '颐和园', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's3', date: '2026-12-20', time: '13:00', place: '八达岭长城', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's4', date: '2026-12-21', time: '09:00', place: '天安门广场', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 's5', date: '2026-12-21', time: '17:30', place: '北京 → 天津', city: '北京', cat: '交通', no: '', note: '', seg: true },
+    { id: 's6', date: '2026-12-21', time: '11:00', place: '不存在的景点', city: '火星', cat: '景点', no: '', note: '' }
+  ];
+  w.saveStore();
+  const modelAll = w.buildMapModel(tG, 'all');
+  check('地图模型：总览 4 个可定位点（交通段与无坐标点已排除）', modelAll.shown.length === 4 && modelAll.shown.map(m => m.name).join(',') === '故宫,颐和园,八达岭长城,天安门广场', JSON.stringify(modelAll.shown.map(m => m.name)));
+  check('地图模型：编号连续 1–4', modelAll.shown.map(m => m.num).join(',') === '1,2,3,4');
+  check('地图模型：按天着色（第 1 天蓝、第 2 天粉）', modelAll.shown[0].color === '#2563eb' && modelAll.shown[3].color === '#ec4899');
+  check('地图模型：路段只连同一天（跨天不画长线）', modelAll.legs.length === 2 && modelAll.legs.every(l => l.fromNum < 3), JSON.stringify(modelAll.legs));
+  check('地图模型：总里程为段内距离之和', modelAll.totalKm > 50 && modelAll.totalKm < 60 && Math.abs(modelAll.totalKm - (modelAll.legs[0].km + modelAll.legs[1].km)) < 1e-9, 'total=' + modelAll.totalKm);
+  const modelD2 = w.buildMapModel(tG, '2026-12-21');
+  check('地图模型：单天只显示当天 1 个点', modelD2.shown.length === 1 && modelD2.shown[0].name === '天安门广场' && modelD2.legs.length === 0);
+
+  /* ---- G3：地图视图 UI（Leaflet 桩） ---- */
+  w.__leafletStub = makeLeafletStub();
+  w.openTrip(tripId);
+  check('列表/地图切换按钮已渲染', !!d.querySelector('[data-planview="map"]') && !!d.querySelector('[data-planview="list"]'));
+  click(w, d.querySelector('[data-planview="map"]'));
+  await sleep(100);
+  check('地图视图已打开（列表隐藏）', d.getElementById('map-view').style.display !== 'none' && d.getElementById('timeline').style.display === 'none');
+  check('地图实例已创建（Leaflet 本地引入）', !!w.mapObj && !!w.mapObj.map && w.__leafletStub.maps.length === 1);
+  check('地图标记 4 个', w.mapObj.markers.length === 4, 'markers=' + w.mapObj.markers.length);
+  check('地图路线：同一天 3 个点连成 1 条线', w.mapObj.polylines.length === 1 && w.mapObj.polylines[0]._pts.length === 3, 'lines=' + w.mapObj.polylines.length);
+  check('地图模型路段 2 条（同天内）', w.buildMapModel(w.getTrip(tripId), 'all').legs.length === 2);
+  check('瓦片主源为高德且带署名', w.mapObj.tileLayer._url.indexOf('webrd01.is.autonavi.com') > -1 && w.mapObj.tileLayer._opts.attribution === '© 高德地图', w.mapObj.tileLayer._url);
+  check('路线总览条：编号 + 每段距离 + 总里程', d.getElementById('map-route-bar').innerHTML.indexOf('🔗') > -1 && d.getElementById('map-route-bar').innerHTML.indexOf('直线距离估算') > -1);
+  check('地图天数页签：总览 + 各天', d.querySelectorAll('#map-day-tabs .map-day-tab').length === 3);
+  check('底部卡片 4 张', d.querySelectorAll('#map-cards .map-card').length === 4);
+  check('卡片有导航与详情入口', !!d.querySelector('[data-mapnav]') && !!d.querySelector('[data-mapdetail]'));
+  check('卡片无评分（本次不上评分）', d.getElementById('map-cards').innerHTML.indexOf('评分') === -1 && d.getElementById('map-cards').innerHTML.indexOf('★') === -1);
+  /* 照片：占位图在数据到货后原地换成真照片 */
+  const gugongCard = d.querySelector('#map-cards .map-card');
+  check('卡片照片：故宫显示真实照片 + 作者署名', !!gugongCard && !!gugongCard.querySelector('img.spot-photo') && gugongCard.querySelector('img.spot-photo').getAttribute('src') === 'https://example.com/gugong.jpg' && gugongCard.innerHTML.indexOf('测试作者') > -1);
+  const noPhotoCard = d.querySelectorAll('#map-cards .map-card')[3];
+  check('卡片照片：无照片的景点显示占位图不留空白', !!noPhotoCard && !!noPhotoCard.querySelector('.spot-thumb.ph') && noPhotoCard.innerHTML.indexOf('暂无照片') > -1);
+  /* 点标记 ↔ 卡片联动 */
+  w.mapObj.markers[1].click();
+  check('点标记：对应卡片高亮', (() => { const on = d.querySelector('#map-cards .map-card.on'); return !!on && on.getAttribute('data-mapcard') === 's2'; })());
+  const thirdCard = d.querySelectorAll('#map-cards .map-card')[2];
+  click(w, thirdCard);
+  check('点卡片：地图居中到对应标记', w.mapObj.map._center.lat === 40.3592 && w.mapObj.map._center.lng === 116.0206, JSON.stringify(w.mapObj.map._center));
+  check('点卡片：该卡片高亮', thirdCard.classList.contains('on'));
+  /* 单天页签 */
+  const day2Tab = d.querySelector('[data-mapday="2026-12-21"]');
+  click(w, day2Tab);
+  await sleep(100);
+  check('单天页签：只显示当天 1 个标记', w.mapObj.markers.length === 1 && w.buildMapModel(w.getTrip(tripId), '2026-12-21').shown.length === 1);
+  click(w, d.querySelector('[data-mapday="all"]'));
+  await sleep(100);
+  check('切回总览：标记恢复 4 个', w.mapObj.markers.length === 4);
+  /* 工具栏：连线开关 / 全屏 */
+  const linesBtn = d.getElementById('btn-map-lines');
+  click(w, linesBtn);
+  check('连线开关：关掉后按钮失活', w.mapShowLines === false && !linesBtn.classList.contains('on'));
+  click(w, linesBtn);
+  check('连线开关：再点恢复', w.mapShowLines === true && linesBtn.classList.contains('on'));
+  click(w, d.getElementById('btn-map-full'));
+  check('全屏：地图容器进入全屏', d.getElementById('map-wrap').classList.contains('map-fullscreen'));
+  click(w, d.getElementById('btn-map-full'));
+  check('全屏：再点退出全屏', !d.getElementById('map-wrap').classList.contains('map-fullscreen'));
+  /* 返回键：地图视图内先回列表，不直接退详情页 */
+  click(w, d.getElementById('btn-map-full'));
+  capAppMock.pressBack();
+  check('返回键：全屏时先退全屏', !d.getElementById('map-wrap').classList.contains('map-fullscreen') && w.state.planView === 'map');
+  capAppMock.pressBack();
+  check('返回键：地图视图先回列表视图', w.state.planView === 'list' && d.getElementById('view-detail').classList.contains('active') && capAppMock.exited === 0);
+  capAppMock.pressBack();
+  check('返回键：列表视图再按返回到首页', d.getElementById('view-trips').classList.contains('active'));
+
+  /* ---- G4：瓦片失败回退（高德→OSM→示意路线图） ---- */
+  w.openTrip(tripId); /* 重新打开行程（G3 末尾已按返回回到首页） */
+  click(w, d.querySelector('[data-planview="map"]'));
+  await sleep(100);
+  const layer1 = w.mapObj.tileLayer;
+  layer1.fire('tileerror'); layer1.fire('tileerror'); layer1.fire('tileerror');
+  check('瓦片 3 次失败未切源（阈值 4 次）', w.mapObj.tileMode === 'amap');
+  layer1.fire('tileerror');
+  check('瓦片连续 4 次失败切到 OSM 备源', w.mapObj.tileMode === 'osm' && w.mapObj.tileLayer._url.indexOf('tile.openstreetmap.org') > -1);
+  check('OSM 备源署名正确', w.mapObj.tileLayer._opts.attribution === '© OpenStreetMap contributors');
+  const layer2 = w.mapObj.tileLayer;
+  layer2.fire('tileerror'); layer2.fire('tileerror'); layer2.fire('tileerror'); layer2.fire('tileerror');
+  check('备源也失败：回退示意路线图', d.getElementById('map-fallback').style.display !== 'none' && d.getElementById('map-fallback').innerHTML.indexOf('示意路线图') > -1);
+  check('示意路线图：Canvas + 每段距离文字列表', !!d.getElementById('map-fallback-canvas') && d.querySelectorAll('.map-fallback-row').length === 4 && d.getElementById('map-fallback').innerHTML.indexOf('直线距离估算') > -1);
+  check('示意路线图：有重试按钮', !!d.getElementById('btn-map-retry'));
+  check('示意路线图：工具栏收起不遮挡节点', d.querySelector('.map-toolbar').style.display === 'none');
+
+  /* ---- G5：照片（规划页 / 详情弹层 / 加载失败占位） ---- */
+  w.openPlanner();
+  setInput(w, d.getElementById('pl-city-search'), '北京');
+  const chipBj = d.querySelector('[data-chip="北京"]');
+  if (chipBj) click(w, chipBj);
+  await sleep(100);
+  const pcHtml = d.getElementById('pl-city-cards').innerHTML;
+  check('规划页景点行：有照片的显示真照片', pcHtml.indexOf('https://example.com/gugong.jpg') > -1 && pcHtml.indexOf('测试作者') > -1);
+  check('规划页景点行：无照片的显示占位图', pcHtml.indexOf('暂无照片') > -1);
+  check('规划页景点行：不显示评分', pcHtml.indexOf('评分') === -1 && pcHtml.indexOf('★') === -1);
+  const photoImg = d.querySelector('#pl-city-cards img.spot-photo');
+  if (photoImg) photoImg.dispatchEvent(new w.Event('error'));
+  check('照片加载失败：原地换成占位图', !!d.querySelector('#pl-city-cards .spot-thumb.ph') && d.getElementById('pl-city-cards').innerHTML.indexOf('照片加载失败') > -1);
+  w.openSpotDetail('北京', '故宫');
+  await sleep(100);
+  check('地点详情弹层：顶部显示真实照片大图', !!d.querySelector('#spot-detail-body .spot-thumb.lg img.spot-photo'));
+  w.closeSheet('sheet-spot');
+
+  /* ---- G6：Leaflet 加载失败 → 示意路线图（独立实例） ---- */
+  const dom2 = makeDom(null, { capAppMock: true });
+  const w2 = dom2.w, d2 = dom2.dom.window.document;
+  w2.ANIM_MS = 0;
+  w2.__leafletFail = true;
+  w2.fetch = function (url) {
+    url = String(url);
+    if (url.indexOf('spot-coords.json') > -1) return respJson(coordsFixture);
+    if (url.indexOf('spot-photos.json') > -1) return respJson(photosFixture);
+    return Promise.reject(new Error('offline'));
+  };
+  w2.openNewTrip();
+  setInput(w2, d2.querySelector('#f-city-list .city-name'), '北京', 'change');
+  setInput(w2, d2.getElementById('f-start'), '2026-12-20', 'change');
+  click(w2, d2.getElementById('btn-trip-save'));
+  const t2 = w2.getTrip(w2.store.trips[0].id);
+  t2.stops = [
+    { id: 'a1', date: '2026-12-20', time: '09:00', place: '故宫', city: '北京', cat: '景点', no: '', note: '' },
+    { id: 'a2', date: '2026-12-20', time: '11:00', place: '颐和园', city: '北京', cat: '景点', no: '', note: '' }
+  ];
+  w2.saveStore();
+  w2.openTrip(t2.id);
+  click(w2, d2.querySelector('[data-planview="map"]'));
+  await sleep(100);
+  check('Leaflet 加载失败：显示示意路线图而非空白', d2.getElementById('map-fallback').style.display !== 'none' && d2.getElementById('map-fallback').innerHTML.indexOf('示意路线图') > -1);
+  check('Leaflet 加载失败：路线总览条与卡片仍可用', d2.getElementById('map-route-bar').innerHTML.indexOf('🔗') > -1 && d2.querySelectorAll('#map-cards .map-card').length === 2);
+  w2.__leafletFail = false;
+  w2.__leafletStub = makeLeafletStub();
+  click(w2, d2.getElementById('btn-map-retry'));
+  await sleep(100);
+  check('点重试后地图恢复', !!w2.mapObj && !!w2.mapObj.map && d2.getElementById('map-fallback').style.display === 'none');
+  check('点重试后工具栏恢复', d2.querySelector('.map-toolbar').style.display !== 'none');
+
+  /* ---- G7：旧数据迁移 + 地图 ---- */
+  const legacy = { trips: [{
+    id: 'oldG', dest: '西安', start: '2026-12-10', end: '2026-12-11', people: 2,
+    color: '#ff7a45', cover: 0,
+    stops: [
+      { id: 's1', date: '2026-12-10', time: '09:00', place: '兵马俑', cat: '景点', no: '', note: '', city: '西安' },
+      { id: 's2', date: '2026-12-10', time: '11:00', place: '大雁塔', cat: '景点', no: '', note: '', city: '西安' }
+    ],
+    expenses: [], packing: []
+  }] };
+  const dom3 = makeDom(legacy);
+  const w3 = dom3.w, d3 = dom3.dom.window.document;
+  w3.__leafletStub = makeLeafletStub();
+  w3.fetch = function () { return Promise.reject(new Error('offline')); };
+  w3.openTrip('oldG');
+  click(w3, d3.querySelector('[data-planview="map"]'));
+  await sleep(100);
+  check('旧数据地图：无调研坐标时用城市库坐标仍可画图', !!w3.mapObj && w3.mapObj.markers.length === 2);
+  /* jsdom 没有 Canvas 2d 上下文：drawSchematic 的 getContext 报错是测试环境限制（与实例 C 的海报测试同理），其余错误为零 */
+  const canvasNoise = function (arr) { return arr.filter(function (e) { return e.indexOf('getContext') === -1 && e.indexOf('canvas') === -1; }); };
+  check('v1.3.4 第二阶段实例零 console 错误', canvasNoise(errors).length === 0 && canvasNoise(dom2.errors).length === 0 && canvasNoise(dom3.errors).length === 0, canvasNoise(errors).slice(0, 3).join(' | ') + canvasNoise(dom2.errors).slice(0, 3).join(' | ') + canvasNoise(dom3.errors).slice(0, 3).join(' | '));
+})();
+
+
+Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5, asyncDone6, asyncDone7]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });

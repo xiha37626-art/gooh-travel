@@ -143,7 +143,28 @@
 
       <!-- 行程页签 -->
       <div id="tab-plan">
+        <div class="plan-view-toggle">
+          <button class="view-toggle on" data-planview="list" type="button">📋 列表</button>
+          <button class="view-toggle" data-planview="map" type="button">🗺️ 地图</button>
+        </div>
         <div class="day-tabs" id="day-tabs"></div>
+        <!-- v1.3.4 第二阶段：地图路线视图 -->
+        <div id="map-view" style="display:none">
+          <div class="map-day-tabs" id="map-day-tabs"></div>
+          <div class="map-route-bar" id="map-route-bar"></div>
+          <div class="map-status" id="map-status" style="display:none"></div>
+          <div class="map-wrap" id="map-wrap">
+            <div id="map"></div>
+            <div class="map-toolbar">
+              <button class="map-tool-btn on" id="btn-map-lines" type="button" title="显示/隐藏路线连线">连线</button>
+              <button class="map-tool-btn" id="btn-map-center" type="button" title="回到全部路线">居中</button>
+              <button class="map-tool-btn" id="btn-map-full" type="button" title="全屏">全屏</button>
+            </div>
+            <div class="map-fallback" id="map-fallback" style="display:none"></div>
+          </div>
+          <div class="map-cards" id="map-cards"></div>
+          <p class="hint" style="font-size:12px;color:var(--muted);margin-top:4px">地图底图：高德地图（主）/ OpenStreetMap（备）；点标记切到对应卡片，点卡片地图居中到对应标记；卡片上有导航入口。照片来自 Wikimedia Commons，作者见图上署名。</p>
+        </div>
         <div class="timeline" id="timeline"></div>
         <div id="plan-empty" class="empty" style="display:none">
           <span class="big">📍</span>

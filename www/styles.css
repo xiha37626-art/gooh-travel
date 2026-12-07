@@ -227,7 +227,7 @@ main { padding: 12px 12px 0; }
 .stop .meta { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
 .tag {
   font-size: 12px; font-weight: 600; background: var(--brand-soft); color: var(--brand-dark);
-  padding: 3px 9px; border-radius: 20px;
+  padding: 3px 9px; border-radius: 20px; white-space: nowrap;
 }
 .train-no {
   font-size: 13px; font-weight: 800; letter-spacing: 1px;
@@ -581,3 +581,107 @@ body.sheet-locked #app { overflow: hidden; }
 .wx-cal-month { font-size: 13px; font-weight: 700; margin: 8px 0 4px; color: var(--ink-2); }
 .wx-cal-month:first-of-type { margin-top: 0; }
 .wx-cal-foot { font-size: 12px; color: var(--muted); line-height: 1.55; margin-top: 8px; }
+
+/* ---------- v1.3.4 第二阶段：景点照片 ---------- */
+.spot-thumb {
+  position: relative; flex-shrink: 0; width: 64px; height: 64px;
+  border-radius: 12px; overflow: hidden; background: #eef1f6;
+}
+.spot-thumb.lg { width: 100%; height: 180px; border-radius: 14px; margin-bottom: 10px; }
+.spot-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.spot-credit {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  font-size: 9px; line-height: 1.3; color: #fff;
+  background: linear-gradient(transparent, rgba(0,0,0,.68));
+  padding: 10px 5px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.spot-thumb.lg .spot-credit { font-size: 11px; padding: 16px 8px 5px; }
+.spot-thumb.ph {
+  background: linear-gradient(135deg, #0d9488, #14b8a6);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: #fff;
+}
+.spot-thumb.ph .spot-ph-emoji { font-size: 26px; line-height: 1.2; }
+.spot-thumb.ph .spot-ph-text { font-size: 10px; opacity: .9; }
+.spot-thumb.lg.ph .spot-ph-emoji { font-size: 40px; }
+.spot-thumb.lg.ph .spot-ph-text { font-size: 12px; }
+
+/* ---------- v1.3.4 第二阶段：地图路线视图 ---------- */
+.plan-view-toggle { display: flex; gap: 8px; margin-bottom: 10px; }
+.view-toggle {
+  flex: 1; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: #fff; font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer;
+}
+.view-toggle.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.map-day-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none; }
+.map-day-tabs::-webkit-scrollbar { display: none; }
+.map-day-tab {
+  flex-shrink: 0; border: 1.5px solid var(--line); background: #fff;
+  min-height: 44px; padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.map-day-tab.on { background: #2563eb; color: #fff; border-color: #2563eb; font-weight: 700; box-shadow: 0 3px 8px rgba(37,99,235,.3); }
+.map-route-bar { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; box-shadow: var(--shadow); }
+.map-route-track { display: flex; align-items: center; gap: 5px; overflow-x: auto; padding: 2px 0; }
+.map-route-num {
+  width: 26px; height: 26px; border-radius: 50%; color: #fff; flex-shrink: 0;
+  font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.map-route-seg { font-size: 12px; color: var(--ink-2); white-space: nowrap; flex-shrink: 0; }
+.map-route-total { font-size: 13px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+.map-route-empty { font-size: 13px; color: var(--muted); }
+.map-status {
+  background: #fff8e6; border: 1px solid #f0cd8a; color: #7a4d00;
+  border-radius: 10px; padding: 9px 12px; font-size: 12.5px; line-height: 1.55; margin-bottom: 10px;
+}
+.map-wrap { position: relative; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+.map-wrap.map-fullscreen { position: fixed !important; inset: 0; z-index: 60; border-radius: 0; }
+.map-wrap.map-fullscreen #map { height: 100%; border-radius: 0; }
+#map { height: 420px; background: #eef1f6; z-index: 0; }
+#map .leaflet-container { font-family: inherit; }
+.map-toolbar { position: absolute; right: 10px; top: 10px; z-index: 500; display: flex; flex-direction: column; gap: 8px; }
+.map-tool-btn {
+  width: 48px; min-height: 44px; background: #fff; border: 1px solid var(--line);
+  border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--ink-2);
+  box-shadow: var(--shadow); cursor: pointer;
+}
+.map-tool-btn.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+/* 编号标记：带数字圆点 + 名称气泡（当天蓝色、其他天按天着色） */
+.map-num-marker { background: none; border: none; }
+.mn-circle {
+  width: 28px; height: 28px; border-radius: 50%; color: #fff; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  position: absolute; left: 3px; top: 3px;
+}
+.mn-circle.sel { width: 34px; height: 34px; left: 0; top: 0; box-shadow: 0 0 0 3px rgba(37,99,235,.45), 0 2px 6px rgba(0,0,0,.35); }
+.mn-circle.approx { border-style: dashed; opacity: .85; }
+.mn-bubble {
+  position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%);
+  background: #fff; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 700;
+  white-space: nowrap; box-shadow: var(--shadow); color: var(--ink);
+}
+.mn-bubble.sel { background: #2563eb; color: #fff; }
+/* 底部景点卡片：横向滑动，点标记↔卡片联动 */
+.map-cards { display: flex; gap: 10px; overflow-x: auto; padding: 12px 2px 4px; scroll-snap-type: x mandatory; }
+.map-cards::-webkit-scrollbar { display: none; }
+.map-card {
+  flex: 0 0 88%; scroll-snap-align: center; background: var(--card);
+  border-radius: 16px; padding: 10px; box-shadow: var(--shadow);
+  display: flex; gap: 10px; align-items: center; border: 2px solid transparent; cursor: pointer;
+}
+.map-card.on { border-color: #2563eb; }
+.map-card .spot-thumb { width: 72px; height: 72px; }
+.map-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.map-card-info b { font-size: 15px; color: var(--ink); display: flex; gap: 6px; align-items: center; line-height: 1.35; }
+.map-card-num {
+  width: 22px; height: 22px; border-radius: 50%; color: #fff; flex-shrink: 0;
+  font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center;
+}
+.map-card-btns { display: flex; flex-direction: column; flex-shrink: 0; }
+/* 示意路线图（瓦片失败回退） */
+.map-fallback { background: #fff; padding: 14px; }
+.map-fallback-head { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.map-fallback canvas { width: 100%; height: auto; border-radius: 12px; display: block; background: #f4f5f7; }
+.map-fallback-legs { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.map-fallback-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.map-fallback-leg { font-size: 12.5px; color: var(--ink-2); }

@@ -79,23 +79,108 @@ function interCityEstimate(a, b) {
   return { km: km, mode: '飞机', hours: (km / 800 + 2).toFixed(1) };
 }
 
+/* ---------- v1.3.4 第二阶段：景点坐标与照片数据（懒加载，打包在 www/data/ 下） ----------
+   加载方式：静态 JSON，随 App 打包，首屏不加载；第一次需要坐标/照片时才 fetch，
+   内存缓存，全程零 API key。fetch 不可用或失败时静默降级（坐标回退城市库/城市中心，
+   照片显示占位图），绝不抛错、绝不阻塞首屏。 */
+var spotCoordsData = null;  /* {"景点名": {lat, lng, source, city, ...}}，376 条 */
+var spotPhotosData = null;  /* {"景点名": {url, credit, author, title, city}}，90 条 */
+var spotDataPromise = null;
+var spotDataLoaded = false;
+function loadSpotData() {
+  if (spotDataLoaded) return Promise.resolve({ coords: spotCoordsData, photos: spotPhotosData });
+  if (spotDataPromise) return spotDataPromise;
+  if (typeof fetch !== 'function') {
+    spotCoordsData = {}; spotPhotosData = {}; spotDataLoaded = true;
+    return Promise.resolve({ coords: {}, photos: {} });
+  }
+  spotDataPromise = Promise.all([
+    fetch('data/spot-coords.json').then(function (r) { if (!r.ok) throw new Error('coords ' + r.status); return r.json(); }).catch(function () { return {}; }),
+    fetch('data/spot-photos.json').then(function (r) { if (!r.ok) throw new Error('photos ' + r.status); return r.json(); }).catch(function () { return {}; })
+  ]).then(function (parts) {
+    spotCoordsData = parts[0] || {}; spotPhotosData = parts[1] || {};
+    spotDataLoaded = true;
+    refreshSpotPhotos(); /* 数据到货后只把占位图原地换成真照片，不重渲染整页（不打断天气芯片/联网查询等异步 UI） */
+    return { coords: spotCoordsData, photos: spotPhotosData };
+  }).catch(function () {
+    spotCoordsData = {}; spotPhotosData = {}; spotDataLoaded = true;
+    return { coords: {}, photos: {} };
+  });
+  return spotDataPromise;
+}
+/* 数据到货后把已渲染的占位图原地换成真照片（按 data-spotname 查）；无照片的保持占位图 */
+function refreshSpotPhotos() {
+  try {
+    document.querySelectorAll('.spot-thumb.ph[data-spotname]').forEach(function (el) {
+      var name = el.getAttribute('data-spotname') || '';
+      var city = el.getAttribute('data-spotcity') || '';
+      var cat = el.getAttribute('data-spotcat') || '景点';
+      if (!name || !spotPhotoLookup(name, city)) return;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = spotPhotoHtml(name, city, cat, el.classList.contains('lg') ? 'lg' : '');
+      var fresh = tmp.firstChild;
+      if (fresh && el.parentNode) el.parentNode.replaceChild(fresh, el);
+    });
+  } catch (e) { /* 占位图刷新失败不影响主流程 */ }
+}
+/* 触发一次懒加载（首屏不加载）；到货后由 refreshSpotPhotos 原地换图，不重渲染 */
+var spotDataRefreshArmed = false;
+function ensureSpotData() {
+  if (spotDataLoaded || spotDataRefreshArmed) return;
+  spotDataRefreshArmed = true;
+  loadSpotData().catch(function () { /* 降级：保持占位图/城市库坐标 */ });
+}
+/* 按名 + 城市查调研坐标：同名景点（世界之窗/金沙滩/烟台山）按城市匹配，城市对不上不用该条。
+   source 为 city-center 的是城市中心估算，precise=false，界面上不显示虚假精确位置。 */
+function spotCoordLookup(name, city) {
+  if (!spotCoordsData) return null;
+  var e = spotCoordsData[name];
+  if (!e || e.lat == null || e.lng == null) return null;
+  if (city && e.city && e.city !== city) return null;
+  return { lat: e.lat, lng: e.lng, precise: e.source !== 'city-center', source: e.source || '' };
+}
+function spotPhotoLookup(name, city) {
+  if (!spotPhotosData) return null;
+  var e = spotPhotosData[name];
+  if (!e || !e.url) return null;
+  if (city && e.city && e.city !== city) return null;
+  return e;
+}
 /* ---------- v1.3.4：一键规划最优路线（最近邻 + haversine 直线距离，全部为估算） ----------
-   坐标来源：行程点自带 lat/lng → 城市库同名景点坐标 → 城市中心坐标（precise=false，
+   坐标来源（按优先级）：调研坐标（nominatim/wikidata/city-db 精确；city-center 为城市中心估算）
+   → 行程点自带 lat/lng → 城市库同名景点坐标 → 城市中心坐标（precise=false，
    界面上标注“用城市中心估算”，不在界面上显示虚假精确位置）。 */
 function spotCoordFor(stop) {
-  if (stop.lat && stop.lng) return { lat: stop.lat, lng: stop.lng, precise: true };
   var city = stop.city || '';
+  var looked = spotCoordLookup(stop.place, city);
+  if (looked) return looked;
+  if (stop.lat && stop.lng) return { lat: stop.lat, lng: stop.lng, precise: true, source: 'stop' };
   if (city) {
     var info = cityInfo(city);
     if (info && info.spots) {
       for (var i = 0; i < info.spots.length; i++) {
         var sp = info.spots[i];
-        if (sp[0] === stop.place && sp[1] && sp[2]) return { lat: sp[1], lng: sp[2], precise: true };
+        if (sp[0] === stop.place && sp[1] && sp[2]) return { lat: sp[1], lng: sp[2], precise: true, source: 'city-db' };
       }
     }
-    if (info && info.lat && info.lng) return { lat: info.lat, lng: info.lng, precise: false };
+    if (info && info.lat && info.lng) return { lat: info.lat, lng: info.lng, precise: false, source: 'city-center' };
   }
   return null;
+}
+/* 景点照片 HTML：有真实照片用 <img> + 作者署名；无照片用同类场景占位图（分类 emoji + 渐变底），不留空白。
+   加载失败时全局 error 捕获（见 bind 末尾）会把 img 换成占位图。评分：本次不上（无合规免 key 评分源），
+   卡片只显示照片 + 名称 + 地址/说明 + 距离，绝不编造评分。 */
+function spotPhotoHtml(name, city, cat, size) {
+  ensureSpotData();
+  var ph = spotPhotoLookup(name, city);
+  var cls = 'spot-thumb' + (size === 'lg' ? ' lg' : '');
+  if (ph) {
+    var credit = '图：' + esc(ph.author || '佚名') + ' / Wikimedia Commons' + (ph.note ? '（' + esc(ph.note) + '）' : '');
+    return '<div class="' + cls + '"><img class="spot-photo" src="' + esc(ph.url) + '" alt="' + esc(name) + '" loading="lazy">' +
+      '<span class="spot-credit" title="' + credit + '">' + credit + '</span></div>';
+  }
+  var emoji = (cat === '美食') ? '🍜' : (cat === '交通') ? '🚄' : (cat === '住宿') ? '🏨' : '🏞️';
+  return '<div class="' + cls + ' ph" data-spotname="' + esc(name) + '" data-spotcity="' + esc(city || '') + '" data-spotcat="' + esc(cat || '景点') + '"><span class="spot-ph-emoji">' + emoji + '</span><span class="spot-ph-text">暂无照片</span></div>';
 }
 function planOptimalRoute(stops, origin) {
   /* stops: [{id, place, city, lat, lng}]（调用方已过滤掉交通段）；
@@ -386,10 +471,21 @@ function handleBackButton() {
   /* 1. 先关最顶层弹层（底层页面不退出，滚动锁定由 closeSheet 恢复） */
   var top = openSheetStack.length ? openSheetStack[openSheetStack.length - 1] : null;
   if (top) { closeSheet(top); return; }
-  /* 2. 按页面层级回上一级 */
+  /* 2. 地图视图内：全屏先退全屏，否则先回列表视图（不直接退详情页） */
+  if (currentViewId === 'view-detail' && state.tab === 'plan' && state.planView === 'map') {
+    var mw = $('map-wrap');
+    if (mw && mw.classList.contains('map-fullscreen')) {
+      mw.classList.remove('map-fullscreen');
+      setTimeout(function () { try { if (mapObj) mapObj.map.invalidateSize(); } catch (e) {} }, 60);
+      return;
+    }
+    setPlanView('list');
+    return;
+  }
+  /* 3. 按页面层级回上一级 */
   var prev = backStack.pop();
   if (prev) { goBackTo(prev); return; }
-  /* 3. 根级页面：双击退出 */
+  /* 4. 根级页面：双击退出 */
   var now = Date.now();
   if (now - lastBackPressAt < BACK_EXIT_WINDOW_MS) { exitApp(); return; }
   lastBackPressAt = now;
@@ -434,7 +530,7 @@ function esc(s) {
 }
 
 /* ---------- 状态 ---------- */
-var state = { tripId: null, tab: 'plan', day: null, editStopId: null, orderParsed: [], noteParsed: [] };
+var state = { tripId: null, tab: 'plan', day: null, editStopId: null, orderParsed: [], noteParsed: [], planView: 'list', mapDay: 'all', lastRoutePlan: null, lastSpotDetail: null };
 
 /* ---------- 旅行列表 ---------- */
 function renderTrips() {
@@ -856,6 +952,8 @@ function plannerGenerate() {
 function openTrip(id) {
   var t = getTrip(id); if (!t) return;
   state.tripId = id; state.tab = 'plan';
+  state.planView = 'list'; state.mapDay = 'all'; state.lastRoutePlan = null;
+  if (mapObj) mapObj.key = ''; /* 换行程后地图标记要重建 */
   state.day = dayList(t)[0];
   showView('view-detail');
   renderDetail();
@@ -937,6 +1035,422 @@ function renderDetail() {
 }
 function switchTab(tab) { state.tab = tab; renderDetail(); }
 
+/* ---------- v1.3.4 第二阶段：地图路线视图（Leaflet 本地引入 + 高德主源 + OSM 备源 + Canvas 示意回退） ---------- */
+var TILE_URLS = {
+  amap: 'https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+  osm: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+};
+var TILE_ATTR = { amap: '© 高德地图', osm: '© OpenStreetMap contributors' };
+/* 注意：高德该直链为非官方用法，随时可能调整——URL 集中在此配置，出问题只改这里；
+   主源连续失败自动切 OSM 备源，两源都失败回退 Canvas 示意路线图，功能始终可用。
+   评分：本次不上（无合规免 key 评分源，见 RESEARCH-v1.3.4.md 任务 5），卡片只显示
+   照片 + 名称 + 时间 + 距离，绝不编造评分、绝不照抄 Gooh 录屏里的数字。 */
+var MAP_DAY_COLORS = ['#2563eb', '#ec4899', '#22a565', '#f59e0b', '#8b5cf6', '#ef4444', '#0891b2'];
+var mapObj = null;        /* {L, map, tileLayer, tileMode, markers: [], polylines: [], key} */
+var mapTileWatchdog = null;
+var mapShowLines = true;
+var leafletPromise = null;
+
+/* Gooh 式距离文案：不足 1km 显示米（如 918m），否则保留 2 位小数 km（如 30.75km） */
+function fmtLegKm(km) {
+  if (km == null || isNaN(km)) return '';
+  if (km < 1) return Math.max(1, Math.round(km * 1000)) + 'm';
+  return km.toFixed(2) + 'km';
+}
+/* 地图模型（纯函数，可单测）：按游览顺序编号；总览下多天同时显示、按天着色；
+   路段只连同一天内的相邻点（不画跨天长线）；距离用 haversine 直线距离。 */
+function buildMapModel(trip, mapDay) {
+  var days = dayList(trip);
+  var perDay = days.map(function (d) {
+    return (trip.stops || []).filter(function (s) { return s.date === d && !s.seg; })
+      .sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); })
+      .map(function (s) {
+        var c = spotCoordFor(s);
+        return { stop: s, lat: c ? c.lat : null, lng: c ? c.lng : null, precise: c ? c.precise : false, source: c ? c.source : '' };
+      }).filter(function (p) { return p.lat != null && p.lng != null; });
+  });
+  var shown = [];
+  perDay.forEach(function (list, di) {
+    if (mapDay === 'all' || days[di] === mapDay) {
+      list.forEach(function (p) {
+        shown.push({
+          id: p.stop.id, name: p.stop.place, time: p.stop.time || '', cat: p.stop.cat || '景点',
+          city: p.stop.city || '', lat: p.lat, lng: p.lng, precise: p.precise, source: p.source,
+          dayIndex: di, date: days[di], num: shown.length + 1, color: MAP_DAY_COLORS[di % MAP_DAY_COLORS.length]
+        });
+      });
+    }
+  });
+  var legs = [];
+  for (var i = 0; i + 1 < shown.length; i++) {
+    if (shown[i].date !== shown[i + 1].date) continue;
+    var km = haversineKm(shown[i].lat, shown[i].lng, shown[i + 1].lat, shown[i + 1].lng);
+    legs.push({ fromId: shown[i].id, toId: shown[i + 1].id, fromNum: shown[i].num, toNum: shown[i + 1].num, km: km, label: fmtLegKm(km), color: shown[i].color });
+  }
+  var totalKm = legs.reduce(function (s, l) { return s + l.km; }, 0);
+  return { days: days, perDay: perDay, shown: shown, legs: legs, totalKm: totalKm, mapDay: mapDay };
+}
+function ensureLeaflet() {
+  if (typeof window !== 'undefined' && window.L) return Promise.resolve(window.L);
+  if (typeof window !== 'undefined' && window.__leafletStub) return Promise.resolve(window.__leafletStub); /* jsdom 测试桩 */
+  if (typeof window !== 'undefined' && window.__leafletFail) return Promise.reject(new Error('leaflet blocked (test)'));
+  if (leafletPromise) return leafletPromise;
+  leafletPromise = new Promise(function (resolve, reject) {
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('leaflet load timeout')); } }, 8000);
+    try {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet'; link.href = 'vendor/leaflet/leaflet.css';
+      document.head.appendChild(link);
+      var s = document.createElement('script');
+      s.src = 'vendor/leaflet/leaflet.js';
+      s.onload = function () { if (!done) { done = true; clearTimeout(timer); resolve(window.L); } };
+      s.onerror = function () { if (!done) { done = true; clearTimeout(timer); reject(new Error('leaflet load error')); } };
+      document.head.appendChild(s);
+    } catch (e) {
+      if (!done) { done = true; clearTimeout(timer); reject(e); }
+    }
+  });
+  leafletPromise.catch(function () { leafletPromise = null; });
+  return leafletPromise;
+}
+function showMapStatus(msg) {
+  var el = $('map-status');
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function mapMarkerHtml(m, selected) {
+  var approxCls = m.precise ? '' : ' approx';
+  return '<div class="mn-circle' + (selected ? ' sel' : '') + approxCls + '" style="background:' + m.color + '">' + m.num + '</div>' +
+    '<div class="mn-bubble' + (selected ? ' sel' : '') + '">' + esc(m.name) + '</div>';
+}
+function mapRouteBarHtml(model) {
+  if (!model.shown.length) return '<div class="map-route-empty">这一天还没有地点，先在列表里加几个地点吧</div>';
+  var legByFrom = {};
+  model.legs.forEach(function (l) { legByFrom[l.fromId] = l; });
+  var html = '<div class="map-route-track">';
+  model.shown.forEach(function (m, i) {
+    html += '<span class="map-route-num" style="background:' + m.color + '" data-mapnum="' + m.id + '">' + m.num + '</span>';
+    if (i + 1 < model.shown.length) {
+      var leg = legByFrom[m.id];
+      html += '<span class="map-route-seg">' + (leg ? '🔗 ' + leg.label : '· · ·') + '</span>';
+    }
+  });
+  html += '</div><div class="map-route-total">共 ' + model.shown.length + ' 个地点 · 全程约 ' + model.totalKm.toFixed(2) + ' 公里（直线距离估算）</div>';
+  return html;
+}
+function renderMapCards(model) {
+  var box = $('map-cards');
+  if (!box) return;
+  if (!model.shown.length) { box.innerHTML = ''; return; }
+  var legByFrom = {};
+  model.legs.forEach(function (l) { legByFrom[l.fromId] = l; });
+  box.innerHTML = model.shown.map(function (m, i) {
+    var leg = legByFrom[m.id];
+    var approx = m.precise ? '' : '<span class="tag">位置为城市中心估算</span>';
+    return '<div class="map-card" data-mapcard="' + m.id + '">' +
+      spotPhotoHtml(m.name, m.city, m.cat) +
+      '<div class="map-card-info"><b><span class="map-card-num" style="background:' + m.color + '">' + m.num + '</span> ' + esc(m.name) + '</b>' +
+      '<span>' + esc(m.date.slice(5)) + ' · ' + esc(m.time || '') + ' · ' + esc(m.city) + '</span>' +
+      (leg ? '<span>到下一站约 ' + leg.label + '（直线距离估算）</span>' : (i === model.shown.length - 1 ? '<span>当天最后一站</span>' : '')) +
+      approx + '</div>' +
+      '<div class="map-card-btns"><button class="mini-btn" data-mapnav="' + m.id + '" title="导航">🧭</button>' +
+      '<button class="mini-btn" data-mapdetail="' + m.id + '" title="详情">📖</button></div></div>';
+  }).join('');
+  box.querySelectorAll('[data-mapcard]').forEach(function (card) {
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-mapnav]') || e.target.closest('[data-mapdetail]')) return;
+      selectMapStop(card.getAttribute('data-mapcard'), true);
+    });
+  });
+  box.querySelectorAll('[data-mapnav]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = model.shown.filter(function (x) { return x.id === b.getAttribute('data-mapnav'); })[0];
+      if (m) openNavSheet(m.name, m.lat, m.lng);
+    });
+  });
+  box.querySelectorAll('[data-mapdetail]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = model.shown.filter(function (x) { return x.id === b.getAttribute('data-mapdetail'); })[0];
+      if (m) openSpotDetail(m.city, m.name);
+    });
+  });
+}
+function selectMapStop(id, panTo) {
+  document.querySelectorAll('#map-cards .map-card').forEach(function (c) {
+    c.classList.toggle('on', c.getAttribute('data-mapcard') === id);
+  });
+  var card = document.querySelector('#map-cards .map-card[data-mapcard="' + id + '"]');
+  if (card) {
+    try { card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) { /* jsdom 下 scrollIntoView 可能不存在 */ }
+  }
+  if (!mapObj || !mapObj.markers) return;
+  var target = null;
+  mapObj.markers.forEach(function (mk) {
+    if (mk._stopId === id) target = mk;
+    else if (mk.setIcon && mk._iconBase) { try { mk.setIcon(mk._iconBase); } catch (e) {} }
+  });
+  if (target) {
+    if (target.setIcon && target._iconSel) { try { target.setIcon(target._iconSel); } catch (e) {} }
+    if (panTo && mapObj.map.panTo) { try { mapObj.map.panTo(target.getLatLng(), { animate: true }); } catch (e) {} }
+  }
+}
+function setTileLayer(mode) {
+  if (!mapObj) return;
+  var L = mapObj.L, map = mapObj.map;
+  if (mapObj.tileLayer) { try { map.removeLayer(mapObj.tileLayer); } catch (e) {} mapObj.tileLayer = null; }
+  if (mapTileWatchdog) { clearTimeout(mapTileWatchdog); mapTileWatchdog = null; }
+  mapObj.tileMode = mode;
+  var layer;
+  try {
+    layer = L.tileLayer(TILE_URLS[mode], { maxZoom: 18, attribution: TILE_ATTR[mode] });
+  } catch (e) { switchTileOrFallback(); return; }
+  var errors = 0, loaded = 0;
+  layer.on('tileerror', function () {
+    if (!mapObj || mapObj.tileMode !== mode) return;
+    errors++;
+    if (errors >= 4) switchTileOrFallback();
+  });
+  layer.on('tileload', function () { loaded++; });
+  try { layer.addTo(map); } catch (e) { switchTileOrFallback(); return; }
+  mapObj.tileLayer = layer;
+  mapTileWatchdog = setTimeout(function () {
+    if (!mapObj || mapObj.tileMode !== mode) return;
+    if (loaded === 0 && errors > 0) switchTileOrFallback();
+  }, 6000);
+}
+function switchTileOrFallback() {
+  if (!mapObj) return;
+  if (mapObj.tileMode === 'amap') {
+    showMapStatus('高德瓦片加载失败，已切换到备用图源（OpenStreetMap）');
+    setTileLayer('osm');
+  } else {
+    var t = getTrip(state.tripId);
+    var model = t ? buildMapModel(t, state.mapDay || 'all') : null;
+    if (model) showMapFallback(model, '地图瓦片加载失败（可能离线），显示示意路线图');
+  }
+}
+function showMapFallback(model, msg) {
+  var fb = $('map-fallback');
+  if (!fb) return;
+  var m = $('map');
+  if (m) m.style.display = 'none';
+  /* 示意路线图是静态画布，地图工具栏（连线/居中/全屏）此时无用且会挡住右上角节点，先收起 */
+  var tb = document.querySelector('.map-toolbar'); if (tb) tb.style.display = 'none';
+  fb.style.display = 'block';
+  showMapStatus(msg);
+  fb.innerHTML = '<div class="map-fallback-head">🗺️ 示意路线图（离线可用）</div>' +
+    '<canvas id="map-fallback-canvas" width="640" height="360"></canvas>' +
+    '<div class="map-fallback-legs">' + model.shown.map(function (x) {
+      var leg = null;
+      model.legs.forEach(function (l) { if (l.fromId === x.id) leg = l; });
+      return '<div class="map-fallback-row"><span class="map-route-num" style="background:' + x.color + '">' + x.num + '</span> ' + esc(x.name) +
+        (leg ? ' <span class="map-fallback-leg">→ 约 ' + leg.label + '（直线距离估算）</span>' : '') + '</div>';
+    }).join('') + '</div>' +
+    '<button class="btn ghost block" id="btn-map-retry" type="button">🔄 重试加载地图</button>';
+  drawSchematic(model);
+  var rb = $('btn-map-retry');
+  if (rb) rb.addEventListener('click', function () {
+    if (mapObj) { mapObj.tileMode = null; mapObj.key = ''; }
+    renderDetail();
+  });
+}
+function hideMapFallback() {
+  var fb = $('map-fallback');
+  if (fb) { fb.style.display = 'none'; fb.innerHTML = ''; }
+  var m = $('map');
+  if (m) m.style.display = '';
+  var tb = document.querySelector('.map-toolbar'); if (tb) tb.style.display = '';
+}
+function showMapEmpty() {
+  hideMapFallback();
+  var m = $('map');
+  if (m) m.style.display = 'none';
+  var tb = document.querySelector('.map-toolbar'); if (tb) tb.style.display = 'none';
+  var fb = $('map-fallback');
+  if (fb) {
+    fb.style.display = 'block';
+    fb.innerHTML = '<div class="empty"><span class="big">🗺️</span>这一天还没有地点<br>先在列表视图里加几个地点，再来看地图</div>';
+  }
+  var rb = $('map-route-bar'); if (rb) rb.innerHTML = '';
+  var cb = $('map-cards'); if (cb) cb.innerHTML = '';
+}
+/* 示意路线图：在 Canvas 上按经纬度包围盒归一化画节点 + 连线 + 距离；
+   无 2d 上下文（jsdom）时只保留下方文字列表，同样可用。 */
+function drawSchematic(model) {
+  var cv = $('map-fallback-canvas');
+  if (!cv) return;
+  var ctx = null;
+  try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; }
+  if (!ctx) return;
+  var W = cv.width, H = cv.height, PAD = 44;
+  var lats = model.shown.map(function (x) { return x.lat; });
+  var lngs = model.shown.map(function (x) { return x.lng; });
+  var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+  var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+  if (maxLat - minLat < 0.001) { maxLat += 0.005; minLat -= 0.005; }
+  if (maxLng - minLng < 0.001) { maxLng += 0.005; minLng -= 0.005; }
+  function pt(x) {
+    return {
+      x: PAD + (x.lng - minLng) / (maxLng - minLng) * (W - PAD * 2),
+      y: PAD + (maxLat - x.lat) / (maxLat - minLat) * (H - PAD * 2)
+    };
+  }
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f4f5f7'; ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 3;
+  var legLabels = [];
+  var seenLegKeys = {};
+  model.legs.forEach(function (l) {
+    var a = model.shown.filter(function (x) { return x.id === l.fromId; })[0];
+    var b = model.shown.filter(function (x) { return x.id === l.toId; })[0];
+    if (!a || !b) return;
+    var pa = pt(a), pb = pt(b);
+    ctx.strokeStyle = a.color;
+    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    /* 同一段路（同名起止点，如生成行程第 1 天与第 3 天重复景点）只标一次距离，避免标签成倍堆叠 */
+    var legKey = a.name + '>' + b.name;
+    if (seenLegKeys[legKey]) return;
+    seenLegKeys[legKey] = 1;
+    /* 段距离标签夹在画布内，先记下位置，最后统一画在最上层（不被节点圆盖住） */
+    legLabels.push({
+      label: l.label,
+      x: Math.max(PAD, Math.min(W - PAD - 30, (pa.x + pb.x) / 2 + 6)),
+      y: Math.max(18, (pa.y + pb.y) / 2 - 6)
+    });
+  });
+  model.shown.forEach(function (x) {
+    var p = pt(x);
+    ctx.fillStyle = x.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
+    /* 白圈描边：同一景点多天重复时，后画的圆也不会把先画的完全盖住 */
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(x.num), p.x, p.y + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    /* 画布上只画编号 + 段距离，不画景点名：同城多点密集时名字会糊成一团；
+       名字与距离见下方文字列表（编号一一对应）。 */
+  });
+  /* 段距离标签最后画在最上层，带白底，压在线条/节点之上也清晰可读；
+     同簇多段的中点接近时纵向错开，避免标签互相遮挡；实在放不下就跳过该标签（下方文字列表里仍有距离） */
+  ctx.font = 'bold 15px sans-serif';
+  var placed = [];
+  legLabels.forEach(function (t) {
+    var tw = ctx.measureText(t.label).width;
+    var x = Math.min(t.x, W - 6 - tw); /* 量完宽再夹一次，标签整体不超出右缘 */
+    var y = t.y;
+    var ok = false;
+    for (var k = 0; k < 12; k++) {
+      var rect = { x0: x - 3, y0: y - 14, x1: x + tw + 3, y1: y + 5 };
+      var hit = placed.some(function (r) { return rect.x0 < r.x1 && rect.x1 > r.x0 && rect.y0 < r.y1 && rect.y1 > r.y0; });
+      if (!hit) { ok = true; break; }
+      y += 22;
+      if (y > H - 8) break;
+    }
+    if (!ok) return;
+    placed.push({ x0: x - 3, y0: y - 14, x1: x + tw + 3, y1: y + 5 });
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.fillRect(x - 3, y - 14, tw + 6, 19);
+    ctx.fillStyle = '#1d2333';
+    ctx.fillText(t.label, x, y);
+  });
+}
+function updateMapContent(L, model) {
+  var map = mapObj.map;
+  mapObj.markers.forEach(function (mk) { try { map.removeLayer(mk); } catch (e) {} });
+  mapObj.markers = [];
+  (mapObj.polylines || []).forEach(function (line) { try { map.removeLayer(line); } catch (e) {} });
+  mapObj.polylines = [];
+  if (!mapObj.tileLayer) setTileLayer('amap');
+  /* 路线：同一天内的相邻点连线（按天着色）；连线开关控制全部路线 */
+  var ptsByDay = {};
+  model.shown.forEach(function (m) { (ptsByDay[m.date] = ptsByDay[m.date] || []).push([m.lat, m.lng]); });
+  Object.keys(ptsByDay).forEach(function (d) {
+    var pts = ptsByDay[d];
+    if (pts.length < 2) return;
+    var color = model.shown.filter(function (m) { return m.date === d; })[0].color;
+    var line = L.polyline(pts, { color: color, weight: 4, opacity: 0.85 });
+    if (mapShowLines) { try { line.addTo(map); } catch (e) {} }
+    mapObj.polylines.push(line);
+  });
+  model.shown.forEach(function (m) {
+    var base = L.divIcon({ className: 'map-num-marker', html: mapMarkerHtml(m, false), iconSize: [34, 34], iconAnchor: [17, 17] });
+    var sel = L.divIcon({ className: 'map-num-marker', html: mapMarkerHtml(m, true), iconSize: [34, 34], iconAnchor: [17, 17] });
+    var mk = L.marker([m.lat, m.lng], { icon: base });
+    mk._stopId = m.id; mk._iconBase = base; mk._iconSel = sel;
+    mk.on('click', function () { selectMapStop(m.id, false); });
+    try { mk.addTo(map); } catch (e) {}
+    mapObj.markers.push(mk);
+  });
+  if (model.shown.length) selectMapStop(model.shown[0].id, false);
+}
+function initOrUpdateMap(L, model) {
+  var el = $('map');
+  if (!el) return;
+  hideMapFallback();
+  showMapStatus(null);
+  var key = model.mapDay + '|' + model.shown.map(function (m) { return m.id; }).join(',');
+  if (!mapObj) {
+    var map;
+    try {
+      map = L.map('map', { zoomControl: false });
+    } catch (e) { showMapFallback(model, '地图初始化失败，显示示意路线图'); return; }
+    mapObj = { L: L, map: map, tileLayer: null, tileMode: null, markers: [], polylines: [], key: '' };
+  }
+  var keyChanged = (mapObj.key !== key);
+  if (keyChanged) {
+    updateMapContent(L, model);
+    mapObj.key = key;
+    try {
+      if (model.shown.length === 1) map.setView([model.shown[0].lat, model.shown[0].lng], 14);
+      else {
+        var bounds = L.latLngBounds(model.shown.map(function (m) { return [m.lat, m.lng]; }));
+        if (bounds.isValid && bounds.isValid()) map.fitBounds(bounds, { padding: [30, 30] });
+      }
+    } catch (e) { /* 单点/越界时保持当前视图 */ }
+  }
+  /* 容器刚从 display:none 切回来时 Leaflet 尺寸为 0，必须 invalidateSize */
+  setTimeout(function () { try { if (mapObj) mapObj.map.invalidateSize(); } catch (e) {} }, 60);
+}
+function renderMapView(t, days) {
+  ensureSpotData();
+  var model = buildMapModel(t, state.mapDay || 'all');
+  var tabsHtml = '<button class="map-day-tab' + (model.mapDay === 'all' ? ' on' : '') + '" data-mapday="all" type="button">总览</button>' +
+    days.map(function (d, i) {
+      return '<button class="map-day-tab' + (model.mapDay === d ? ' on' : '') + '" data-mapday="' + d + '" type="button">D' + (i + 1) + ' ' + dayLabel(d) + '</button>';
+    }).join('');
+  $('map-day-tabs').innerHTML = tabsHtml;
+  $('map-day-tabs').querySelectorAll('[data-mapday]').forEach(function (b) {
+    b.addEventListener('click', function () { state.mapDay = b.getAttribute('data-mapday'); renderDetail(); });
+  });
+  $('map-route-bar').innerHTML = mapRouteBarHtml(model);
+  renderMapCards(model);
+  if (!model.shown.length) { showMapEmpty(); return; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    showMapFallback(model, '网络不可用，地图无法加载，显示示意路线图');
+    return;
+  }
+  showMapStatus('地图加载中…');
+  ensureLeaflet().then(function (L) {
+    if (state.planView !== 'map' || currentViewId !== 'view-detail') return; /* 用户已切走 */
+    initOrUpdateMap(L, model);
+  }).catch(function () {
+    if (state.planView !== 'map') return;
+    showMapFallback(model, '地图库加载失败，显示示意路线图');
+  });
+}
+function setPlanView(v) {
+  if (state.planView === v) return;
+  state.planView = v;
+  if (v === 'map') state.mapDay = state.mapDay || 'all';
+  renderDetail();
+}
+
 /* ---------- 行程页签 ---------- */
 function renderPlan(t, days) {
   $('day-tabs').innerHTML = days.map(function (d, i) {
@@ -963,6 +1477,20 @@ function renderPlan(t, days) {
   var dc0 = dayCityMap(t)[state.day];
   if (dc0) {
     guideHtml = '<details class="guide-card"><summary>📖 ' + esc(dc0.name) + ' 城市攻略（打卡 / 美食 / 住宿 / 交通 / 逐日）</summary>' + cityGuideHtml(dc0.name) + '</details>';
+  }
+  /* v1.3.4 第二阶段：列表 / 地图视图切换 */
+  var isMap = state.planView === 'map';
+  document.querySelectorAll('[data-planview]').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-planview') === (isMap ? 'map' : 'list'));
+  });
+  $('day-tabs').style.display = isMap ? 'none' : '';
+  $('timeline').style.display = isMap ? 'none' : '';
+  $('btn-add-stop').style.display = isMap ? 'none' : '';
+  $('map-view').style.display = isMap ? 'block' : 'none';
+  if (isMap) {
+    $('plan-empty').style.display = 'none';
+    renderMapView(t, days);
+    return;
   }
   $('plan-empty').style.display = stops.length ? 'none' : 'block';
   /* v1.3.4 一键规划最优路线：当天 ≥2 个非交通地点时出现 */
@@ -1019,7 +1547,7 @@ function renderPlan(t, days) {
     if (missing.length) {
       recHtml = '<div class="day-recs"><h4>📍 ' + esc(dc.name) + ' 推荐 · 点一下加进今天</h4>' +
         missing.map(function (sp) {
-          return '<div class="spot-row"><div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(dc.name) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
+          return '<div class="spot-row">' + spotPhotoHtml(sp[0], dc.name, sp[3]) + '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(dc.name) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
             '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
             '<button class="wish-btn' + (isWishlisted(dc.name, sp[0]) ? ' on' : '') + '" data-wish="' + esc(dc.name) + '|' + esc(sp[0]) + '" type="button">' + (isWishlisted(dc.name, sp[0]) ? '❤️ 已收藏' : '🤍 想去') + '</button>' +
             '<button class="spot-toggle" data-addspot="' + esc(sp[0]) + '" data-addcat="' + esc(sp[3]) + '" data-addnote="' + esc(sp[5] + '（建议游玩约' + sp[4] + '小时）') + '" type="button">＋ 加入</button></div>';
@@ -1564,6 +2092,41 @@ function bind() {
     b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
   });
 
+  /* v1.3.4 第二阶段：列表 / 地图视图切换 + 地图工具栏 */
+  document.querySelectorAll('[data-planview]').forEach(function (b) {
+    b.addEventListener('click', function () { setPlanView(b.getAttribute('data-planview')); });
+  });
+  $('btn-map-lines').addEventListener('click', function () {
+    mapShowLines = !mapShowLines;
+    $('btn-map-lines').classList.toggle('on', mapShowLines);
+    if (mapObj && mapObj.polylines) {
+      mapObj.polylines.forEach(function (line) {
+        try { if (mapShowLines) line.addTo(mapObj.map); else mapObj.map.removeLayer(line); } catch (e) {}
+      });
+    }
+  });
+  $('btn-map-center').addEventListener('click', function () {
+    if (mapObj) mapObj.key = ''; /* 下次渲染时重新缩放到全部路线 */
+    renderDetail();
+  });
+  $('btn-map-full').addEventListener('click', function () {
+    var w = $('map-wrap');
+    if (!w) return;
+    w.classList.toggle('map-fullscreen');
+    setTimeout(function () { try { if (mapObj) mapObj.map.invalidateSize(); } catch (e) {} }, 60);
+  });
+  /* v1.3.4 第二阶段：景点照片加载失败时换成占位图（捕获阶段监听资源错误） */
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG' && t.classList.contains('spot-photo')) {
+      var wrap = t.closest('.spot-thumb');
+      if (wrap) {
+        wrap.classList.add('ph');
+        wrap.innerHTML = '<span class="spot-ph-emoji">🏞️</span><span class="spot-ph-text">照片加载失败</span>';
+      }
+    }
+  }, true);
+
   $('btn-add-stop').addEventListener('click', function () { openStopSheet(null); });
   $('btn-stop-cancel').addEventListener('click', function () { closeSheet('sheet-stop'); });
   $('btn-stop-save').addEventListener('click', saveStop);
@@ -1673,7 +2236,7 @@ function plannerRecBody(city) {
     if (!foods.length) return '<p class="hint">暂无收录的美食推荐，可先按“景点”生成行程，到当地再问本地人。</p>';
     return foods.map(function (f) {
       var picked = (planner.pickedFood && planner.pickedFood[city] || []).indexOf(f[0]) > -1;
-      return '<div class="spot-row"><div class="spot-info"><b>' + esc(f[0]) + '</b> <span class="tag">美食</span>' +
+      return '<div class="spot-row">' + spotPhotoHtml(f[0], city, '美食') + '<div class="spot-info"><b>' + esc(f[0]) + '</b> <span class="tag">美食</span>' +
         '<p>' + esc(f[1]) + (f[2] ? ' · 常去：' + esc(f[2]) : '') + '</p></div>' +
         '<button class="spot-toggle' + (picked ? ' on' : '') + '" data-food="' + esc(city) + '|' + esc(f[0]) + '" type="button">' + (picked ? '✓ 已选' : '＋ 加入') + '</button></div>';
     }).join('');
@@ -1683,7 +2246,7 @@ function plannerRecBody(city) {
     if (!cks.length) return '<p class="hint">暂无收录的打卡点，景点 Tab 里也有值得拍照的地方。</p>';
     return cks.map(function (c) {
       var picked = (planner.pickedFood && planner.pickedFood[city] || []).indexOf(c[0]) > -1;
-      return '<div class="spot-row"><div class="spot-info"><b>' + esc(c[0]) + '</b> <span class="tag">打卡</span>' +
+      return '<div class="spot-row">' + spotPhotoHtml(c[0], city, '景点') + '<div class="spot-info"><b>' + esc(c[0]) + '</b> <span class="tag">打卡</span>' +
         '<p>' + esc(c[1]) + '</p></div>' +
         '<button class="spot-toggle' + (picked ? ' on' : '') + '" data-food="' + esc(city) + '|' + esc(c[0]) + '" type="button">' + (picked ? '✓ 已选' : '＋ 加入') + '</button></div>';
     }).join('');
@@ -1693,7 +2256,7 @@ function plannerRecBody(city) {
   return spots.map(function (sp) {
     var on = !picked || picked.indexOf(sp[0]) > -1;
     var wished = isWishlisted(city, sp[0]);
-    return '<div class="spot-row">' +
+    return '<div class="spot-row">' + spotPhotoHtml(sp[0], city, sp[3]) +
       '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(city) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
       '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
       '<button class="wish-btn' + (wished ? ' on' : '') + '" data-wish="' + esc(city) + '|' + esc(sp[0]) + '" type="button">' + (wished ? '❤️' : '🤍') + '</button>' +
@@ -1824,9 +2387,14 @@ function wireSpotButtons(city, spotName, sp) {
     wishBtn.textContent = isWishlisted(city, spotName) ? '❤️ 已收藏' : '🤍 想去';
   });
 }
-function spotDescHtml(sp) { return sp ? '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' : ''; }
+function spotDescHtml(sp, city, spotName) {
+  var name = spotName || (sp ? sp[0] : '');
+  var photo = spotPhotoHtml(name, city, sp ? sp[3] : '景点', 'lg');
+  return photo + (sp ? '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' : '');
+}
 /* 地点详情弹层：开放时间与最晚入园 / 预约须知 / 避坑提醒 / 最佳游览时间 */
 function openSpotDetail(city, spotName) {
+  state.lastSpotDetail = { city: city, spot: spotName }; /* 照片数据到货后可刷新本弹层 */
   var d = spotDetail(city, spotName);
   var info = cityInfo(city);
   var sp = info ? info.spots.filter(function (x) { return x[0] === spotName; })[0] : null;
@@ -1844,7 +2412,7 @@ function openSpotDetail(city, spotName) {
       (d.guide ? '<div class="sd-row"><b>💡 小攻略</b><p>' + esc(d.guide) + '</p></div>' : '') +
       '</div>' +
       '<p class="hint">信息核验日期：2026-12-07。门票与开放时间可能调整，临行前请复核。</p>';
-    $('spot-detail-body').innerHTML = spotDescHtml(sp) + body + spotButtonsHtml(city, spotName);
+    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + body + spotButtonsHtml(city, spotName);
     wireSpotButtons(city, spotName, sp);
     openSheet('sheet-spot');
     return;
@@ -1852,16 +2420,16 @@ function openSpotDetail(city, spotName) {
   /* 本地无详情：先看缓存，命中直接展示；否则先显示“正在联网查询…”，再自动联网查 */
   var cached = spotOnlineCacheGet(city, spotName);
   if (cached) {
-    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotOnlineHtml(cached) + spotButtonsHtml(city, spotName);
+    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotOnlineHtml(cached) + spotButtonsHtml(city, spotName);
     wireSpotButtons(city, spotName, sp);
     openSheet('sheet-spot');
     return;
   }
-  $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotLoadingHtml() + spotButtonsHtml(city, spotName);
+  $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotLoadingHtml() + spotButtonsHtml(city, spotName);
   wireSpotButtons(city, spotName, sp);
   openSheet('sheet-spot');
   function renderFailed() {
-    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotFailedHtml() + spotButtonsHtml(city, spotName);
+    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotFailedHtml() + spotButtonsHtml(city, spotName);
     wireSpotButtons(city, spotName, sp);
     var retryBtn = $('btn-spot-retry');
     if (retryBtn) retryBtn.addEventListener('click', function () { openSpotDetail(city, spotName); });
@@ -1871,7 +2439,7 @@ function openSpotDetail(city, spotName) {
     if (!$('sheet-spot') || !$('sheet-spot').classList.contains('open')) return null;
     if (!res) { renderFailed(); return null; }
     spotOnlineCachePut(city, spotName, res);
-    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotOnlineHtml(res) + spotButtonsHtml(city, spotName);
+    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotOnlineHtml(res) + spotButtonsHtml(city, spotName);
     wireSpotButtons(city, spotName, sp);
     return res;
   }).catch(function () {
