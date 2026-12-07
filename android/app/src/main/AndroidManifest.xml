@@ -38,4 +38,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v1.3.2：定位权限（@capacitor/geolocation 插件自带清单为空，README 要求应用自己声明；
+         未声明时系统对运行时申请直接静默拒绝，连授权弹框都不会出现，GPS 必然失败） -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 </manifest>

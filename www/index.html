@@ -60,6 +60,7 @@
         <p>一步一步来：选城市、定天数、排顺序、生成行程</p>
       </div>
       <div class="pl-timeline-wrap" id="pl-timeline"></div>
+      <div class="weather-chip" id="pl-weather" style="display:none"></div>
 
       <div class="step-card">
         <div class="step-title"><span class="step-num">1</span>出发信息</div>
@@ -74,6 +75,7 @@
           </div>
         </div>
         <button class="btn ghost small" id="btn-pl-locate" type="button">📍 定位我的位置</button>
+        <button class="btn ghost small" id="btn-pl-locate-retry" type="button" style="display:none">🔄 重新定位</button>
         <p class="loc-status" id="pl-loc-status">点定位后自动填入你所在的城市，并估算到第一站的路程用时；坐标仅用于解析城市名，不保存上传。</p>
         <div class="field-row">
           <div class="field">

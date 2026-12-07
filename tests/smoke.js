@@ -244,7 +244,162 @@ const asyncDone = (async () => {
     errors.slice(0, 3).join(' | '));
 })();
 
-asyncDone.then(() => {
+/* ---------- 实例 D：v1.3.2 定位回退链（GPS 主路径 / 权限拒绝 / IP 回退 / 全部失败） ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function fakeFetchOk(payload) {
+  return function () { return Promise.resolve({ ok: true, json: function () { return Promise.resolve(payload); } }); };
+}
+const asyncDone2 = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+
+  /* D1：GPS 主路径成功（Capacitor 授权 + 坐标 + accuracy 米数 + 反向地理编码） */
+  w.openPlanner();
+  setInput(w, d.getElementById('pl-city-search'), '西安');
+  const chipXa = d.querySelector('[data-chip="西安"]');
+  if (chipXa) click(w, chipXa);
+  w.Capacitor = { Plugins: { Geolocation: {
+    checkPermissions: function () { return Promise.resolve({ location: 'granted' }); },
+    requestPermissions: function () { return Promise.resolve({ location: 'granted' }); },
+    getCurrentPosition: function () { return Promise.resolve({ coords: { latitude: 39.9042, longitude: 116.4074, accuracy: 12 } }); }
+  } } };
+  w.fetch = function (url) {
+    if (String(url).indexOf('bigdatacloud') > -1) return fakeFetchOk({ city: '北京', locality: '' })(url);
+    return Promise.reject(new Error('offline'));
+  };
+  w.locateMe();
+  await sleep(100);
+  check('定位 GPS 成功：出发城市自动填入北京', w.planner.origin === '北京' && w.planner.myLocation && w.planner.myLocation.city === '北京', 'origin=' + w.planner.origin);
+  check('定位 GPS 成功：记录 accuracy 米数与来源 gps', w.planner.myLocation.accuracy === 12 && w.planner.myLocation.source === 'gps');
+  check('定位 GPS 成功：状态显示误差约 12 米', d.getElementById('pl-loc-status').textContent.indexOf('误差约 12 米') > -1, d.getElementById('pl-loc-status').textContent);
+  check('定位 GPS 成功：出发横条标注 GPS 误差', d.getElementById('pl-timeline').innerHTML.indexOf('GPS，误差约 12 米') > -1);
+  check('定位 GPS 成功：出发估算正常显示（北京→西安按飞机）', w.plannerOriginText().indexOf('飞机') > -1 && w.plannerOriginText().indexOf('估算') > -1);
+  check('定位文案诚实：坐标仅用于解析城市名，不保存上传', d.getElementById('pl-loc-status').textContent.indexOf('坐标仅用于解析城市名，不保存上传') > -1);
+
+  /* D2：权限被拒绝 → 明确提示 + 重试入口，不静默走回退 */
+  w.openPlanner();
+  w.Capacitor = { Plugins: { Geolocation: {
+    checkPermissions: function () { return Promise.resolve({ location: 'denied' }); },
+    requestPermissions: function () { return Promise.resolve({ location: 'denied' }); },
+    getCurrentPosition: function () { return Promise.reject(new Error('denied')); }
+  } } };
+  w.locateMe();
+  await sleep(100);
+  check('定位权限被拒：明确提示去系统设置开启', d.getElementById('pl-loc-status').textContent.indexOf('定位权限被拒绝') > -1, d.getElementById('pl-loc-status').textContent);
+  check('定位权限被拒：重试按钮出现', d.getElementById('btn-pl-locate-retry').style.display !== 'none');
+  check('定位权限被拒：不自动填入出发城市', w.planner.origin === '');
+
+  /* D3：GPS 与浏览器定位都不可用 → IP 回退（仅精确到城市，明确标注） */
+  delete w.Capacitor;
+  check('英文城市名可映射回中文（Beijing→北京）', w.matchEnglishCity('Beijing') === '北京');
+  w.openPlanner();
+  setInput(w, d.getElementById('pl-city-search'), '西安');
+  const chipXa2 = d.querySelector('[data-chip="西安"]');
+  if (chipXa2) click(w, chipXa2);
+  w.fetch = function (url) {
+    if (String(url).indexOf('ipwho.is') > -1) return fakeFetchOk({ success: true, city: 'Beijing', latitude: 39.9, longitude: 116.4 })(url);
+    return Promise.reject(new Error('offline'));
+  };
+  w.locateMe();
+  await sleep(100);
+  check('定位 IP 回退：出发城市自动填入北京', w.planner.origin === '北京' && w.planner.myLocation.source === 'ip');
+  check('定位 IP 回退：状态明确标注仅精确到城市', d.getElementById('pl-loc-status').textContent.indexOf('IP 定位，仅精确到城市') > -1, d.getElementById('pl-loc-status').textContent);
+  check('定位 IP 回退：不显示 GPS 误差米数', w.planner.myLocation.accuracy === null && d.getElementById('pl-loc-status').textContent.indexOf('误差约') === -1);
+  check('定位 IP 回退：出发横条标注 IP 定位仅精确到城市', d.getElementById('pl-timeline').innerHTML.indexOf('IP 定位，仅精确到城市') > -1);
+
+  /* D4：全部失败 → 明确提示 + 重试入口 + 手动输入 */
+  w.openPlanner();
+  w.fetch = function () { return Promise.reject(new Error('offline')); };
+  w.locateMe();
+  await sleep(100);
+  check('定位全部失败：明确提示手动输入', d.getElementById('pl-loc-status').textContent.indexOf('定位失败') > -1, d.getElementById('pl-loc-status').textContent);
+  check('定位全部失败：重试按钮出现', d.getElementById('btn-pl-locate-retry').style.display !== 'none');
+  check('定位实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
+})();
+
+/* ---------- 实例 E：v1.3.2 天气多源回退（wttr / 7timer / 气候兜底 / 无数据重试 / 规划页） ---------- */
+const asyncDone3 = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+  w.CLIMATE = { '北京': { winter: { hi: 2, lo: -8, desc: '干冷晴朗' } } };
+  w.openNewTrip();
+  const nameInput = d.querySelector('#f-city-list .city-name');
+  setInput(w, nameInput, '北京', 'change');
+  setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
+  click(w, d.getElementById('btn-trip-save'));
+  const trip = w.getTrip(w.store.trips[0].id);
+  let scenario = 'wttr';
+  w.fetch = function (url) {
+    url = String(url);
+    if (scenario === 'wttr') {
+      if (url.indexOf('wttr.in') > -1) {
+        const hourly = [];
+        for (let i = 0; i < 8; i++) hourly.push({ weatherCode: '113' });
+        return fakeFetchOk({ weather: [{ date: '2026-12-20', maxtempC: '3', mintempC: '-5', hourly: hourly }] })(url);
+      }
+      return Promise.reject(new Error('open-meteo down'));
+    }
+    if (scenario === '7timer') {
+      if (url.indexOf('7timer') > -1) {
+        const ds = [0, 3, 6, 9, 12, 15, 18, 21].map(function (tp, i) {
+          return { timepoint: tp, temp2m: [-2, -1, 0, 2, 4, 5, 3, 1][i], weather: 'clearday' };
+        });
+        return fakeFetchOk({ init: '2026122100', dataseries: ds })(url);
+      }
+      return Promise.reject(new Error('upsteam down'));
+    }
+    if (scenario === 'openmeteo') {
+      if (url.indexOf('api.open-meteo.com/v1/forecast') > -1) {
+        const m = url.match(/start_date=(\d{4}-\d{2}-\d{2})/);
+        const dt = m ? m[1] : '2026-12-24';
+        return fakeFetchOk({ daily: { time: [dt], temperature_2m_max: [6], temperature_2m_min: [-2], weather_code: [0] } })(url);
+      }
+      return Promise.reject(new Error('offline'));
+    }
+    return Promise.reject(new Error('all down'));
+  };
+
+  /* E1：Open-Meteo 失败 → wttr.in 拿到真实预报 */
+  scenario = 'wttr';
+  const wres1 = await w.loadDayWeather(trip, '2026-12-20', '北京');
+  check('天气 wttr 回退：拿到真实预报', !!wres1 && wres1.source === 'wttr' && wres1.hi === 3 && wres1.lo === -5 && wres1.desc === '晴', JSON.stringify(wres1));
+  check('天气 wttr 回退：芯片标注来源 wttr.in', d.getElementById('day-weather').innerHTML.indexOf('来源 wttr.in') > -1);
+
+  /* E2：Open-Meteo 与 wttr 都失败 → 7timer 拿到真实预报 */
+  scenario = '7timer';
+  const wres2 = await w.loadDayWeather(trip, '2026-12-21', '北京');
+  check('天气 7timer 回退：拿到真实预报', !!wres2 && wres2.source === '7timer' && wres2.hi === 5 && wres2.lo === -2 && wres2.desc === '晴', JSON.stringify(wres2));
+  check('天气 7timer 回退：芯片标注来源 7timer', d.getElementById('day-weather').innerHTML.indexOf('来源 7timer') > -1);
+
+  /* E3：全部天气源失败 → 气候参考兜底，明确标注非实时预报，并给重试按钮 */
+  scenario = 'alldown';
+  const wres3 = await w.loadDayWeather(trip, '2026-12-22', '北京');
+  check('天气全部失败：回退气候参考', !!wres3 && wres3.source === 'climate' && wres3.desc === '干冷晴朗', JSON.stringify(wres3));
+  check('天气气候兜底：标注气候参考非实时预报', d.getElementById('day-weather').innerHTML.indexOf('气候参考，非实时预报') > -1);
+  check('天气气候兜底：有重试按钮', !!d.getElementById('day-weather').querySelector('.wx-retry'));
+
+  /* E4：全部失败且无气候数据 → 天气暂不可用 + 重试；点重试不报错 */
+  const wres4 = await w.loadDayWeather(trip, '2026-12-22', '火星');
+  check('天气无数据：返回 null', wres4 === null);
+  check('天气无数据：显示天气暂不可用', d.getElementById('day-weather').innerHTML.indexOf('天气暂不可用') > -1);
+  const retryBtn = d.getElementById('day-weather').querySelector('.wx-retry');
+  check('天气无数据：有重试按钮', !!retryBtn);
+  if (retryBtn) { click(w, retryBtn); await sleep(100); }
+  check('天气点重试后仍显示暂不可用且不报错', d.getElementById('day-weather').innerHTML.indexOf('天气暂不可用') > -1);
+
+  /* E5：规划页天气可见（Open-Meteo 真实预报） */
+  scenario = 'openmeteo';
+  w.openPlanner();
+  setInput(w, d.getElementById('pl-start'), '2026-12-24', 'change');
+  setInput(w, d.getElementById('pl-city-search'), '北京');
+  const chipBj = d.querySelector('[data-chip="北京"]');
+  if (chipBj) click(w, chipBj);
+  await sleep(100);
+  check('规划页天气可见：显示北京真实预报', d.getElementById('pl-weather').style.display !== 'none' && d.getElementById('pl-weather').innerHTML.indexOf('来源 Open-Meteo') > -1, d.getElementById('pl-weather').innerHTML);
+  check('天气实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
+})();
+
+Promise.all([asyncDone, asyncDone2, asyncDone3]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });
