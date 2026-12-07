@@ -202,13 +202,22 @@ function unlockBodyScroll() {
     try { window.scrollTo(0, sheetSavedScrollY); document.body.scrollTop = sheetSavedScrollY; document.documentElement.scrollTop = sheetSavedScrollY; } catch (e) {}
   }
 }
+/* v1.3.2：弹层打开顺序栈（栈顶 = 最顶层弹层）。与 sheetLockCount 同步增减：
+   只在 openSheet 真正打开 / closeSheet 真正关闭时入栈出栈，不另起一套计数，
+   返回键关弹层时滚动锁定/恢复逻辑保持原样（仍由 lockBodyScroll/unlockBodyScroll 管）。 */
+var openSheetStack = [];
 function openSheet(id) {
   var el = $(id); if (!el) return;
-  if (!el.classList.contains('open')) { el.classList.add('open'); lockBodyScroll(); }
+  if (!el.classList.contains('open')) { el.classList.add('open'); openSheetStack.push(id); lockBodyScroll(); }
 }
 function closeSheet(id) {
   var el = $(id); if (!el) return;
-  if (el.classList.contains('open')) { el.classList.remove('open'); unlockBodyScroll(); }
+  if (el.classList.contains('open')) {
+    el.classList.remove('open');
+    var i = openSheetStack.lastIndexOf(id);
+    if (i > -1) openSheetStack.splice(i, 1);
+    unlockBodyScroll();
+  }
 }
 document.querySelectorAll('.sheet').forEach(function (sh) {
   sh.addEventListener('click', function (e) { if (e.target === sh) closeSheet(sh.id); });
@@ -217,6 +226,76 @@ document.querySelectorAll('.sheet').forEach(function (sh) {
     if (e.target === sh) { try { e.preventDefault(); } catch (err) {} }
   }, { passive: false });
 });
+/* ---------- v1.3.2：系统返回键（Android backButton）返回栈 ---------- */
+/* 状态机（优先级从高到低）：
+   1. 弹层栈非空 → 关最顶层弹层（openSheetStack 栈顶，见上；底层页面不动）；
+   2. 页面返回栈非空 → 回上一级页面（backStack 栈顶；逐级回，不跳级）；
+   3. 根级页面（首页 / 想去清单）→ 第一次按只 toast“再按一次退出”，
+      2 秒内再按才调 App.exitApp() 退出；超时后重新计时。
+   页面栈由 showView 统一维护（见下）：进二级/三级页时把当前页入栈，
+   回到根级页时清空栈；带 fromBack 的回退不重复入栈。导航栏切换属于
+   平级切换，同样回到根级并清空栈。tab 切换（行程/记账/行李/工具）
+   不是页面，不进栈。
+   注册方式：Capacitor 原生层一旦有 backButton 监听器，就会把返回键
+   交给 JS，不再默认退出（见 @capacitor/app AppPlugin）。Web 端 /
+   插件缺失时静默不注册，不影响浏览器调试。jsdom 测试用
+   window.__capAppMock 注入桩（见 tests/smoke.js）。 */
+var backStack = [];                 /* [{view, tripId, tab}]，栈顶 = 上一级页面 */
+var currentViewId = 'view-trips';   /* 与 showView 同步 */
+var currentTripId = null;           /* 当前详情页的行程 id（非详情页为 null） */
+var lastBackPressAt = 0;            /* 首页双击退出的第一次按下时间 */
+var BACK_EXIT_WINDOW_MS = 2000;
+var ROOT_VIEWS = { 'view-trips': true, 'view-wishlist': true };
+function getCapApp() {
+  if (typeof window !== 'undefined' && window.__capAppMock) return window.__capAppMock;
+  var C = (typeof window !== 'undefined') ? window.Capacitor : null;
+  return (C && C.Plugins && C.Plugins.App) || null;
+}
+function handleBackButton() {
+  /* 1. 先关最顶层弹层（底层页面不退出，滚动锁定由 closeSheet 恢复） */
+  var top = openSheetStack.length ? openSheetStack[openSheetStack.length - 1] : null;
+  if (top) { closeSheet(top); return; }
+  /* 2. 按页面层级回上一级 */
+  var prev = backStack.pop();
+  if (prev) { goBackTo(prev); return; }
+  /* 3. 根级页面：双击退出 */
+  var now = Date.now();
+  if (now - lastBackPressAt < BACK_EXIT_WINDOW_MS) { exitApp(); return; }
+  lastBackPressAt = now;
+  toast('再按一次退出');
+}
+function goBackTo(entry) {
+  if (entry.view === 'view-detail' && entry.tripId && getTrip(entry.tripId)) {
+    state.tripId = entry.tripId;
+    if (entry.tab) state.tab = entry.tab;
+    showView('view-detail', { fromBack: true });
+    renderDetail();
+  } else if (entry.view === 'view-planner') {
+    showView('view-planner', { fromBack: true });
+    renderPlanner();
+  } else if (entry.view === 'view-wishlist') {
+    showView('view-wishlist', { fromBack: true });
+    renderWishlist();
+  } else {
+    state.tripId = null;
+    showView('view-trips', { fromBack: true });
+    renderTrips();
+  }
+}
+function exitApp() {
+  try {
+    var A = getCapApp();
+    if (A && A.exitApp) { var p = A.exitApp(); if (p && p.catch) p.catch(function () {}); }
+  } catch (e) { /* Web 端无退出接口：什么也不做 */ }
+}
+function initBackButton() {
+  try {
+    var A = getCapApp();
+    if (!A || !A.addListener) return;
+    var p = A.addListener('backButton', handleBackButton);
+    if (p && p.catch) p.catch(function () {});
+  } catch (e) { /* 插件不可用时不接管返回键 */ }
+}
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -619,7 +698,20 @@ function openTrip(id) {
   showView('view-detail');
   renderDetail();
 }
-function showView(id) {
+/* v1.3.2：维护返回栈。opts.fromBack 为回退调用（不重复入栈）。
+   进二级/三级页时把当前页（含行程 id 与页签）入栈；回到根级页清空栈；
+   任何页面切换都重置双击退出的计时窗口。 */
+function showView(id, opts) {
+  opts = opts || {};
+  if (!opts.fromBack) {
+    if (ROOT_VIEWS[id]) { backStack.length = 0; }
+    else if (id !== currentViewId || (id === 'view-detail' && state.tripId !== currentTripId)) {
+      backStack.push({ view: currentViewId, tripId: currentTripId, tab: state.tab });
+    }
+  }
+  currentViewId = id;
+  currentTripId = (id === 'view-detail') ? state.tripId : null;
+  lastBackPressAt = 0;
   document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
   $(id).classList.add('active');
   $('nav-trips').classList.toggle('on', id === 'view-trips');
@@ -1980,5 +2072,6 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
 
 /* ---------- 启动 ---------- */
 initStatusBar();
+initBackButton(); /* v1.3.2：接管 Android 系统返回键（插件缺失时静默跳过） */
 bind();
 renderTrips();
