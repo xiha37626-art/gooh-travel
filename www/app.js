@@ -1882,10 +1882,10 @@ function hotelRecommendHtml(city) {
       var h = HOTELS[city];
       var items = h.list.map(function (it) {
         return '<li><b>' + esc(it.name) + '</b>' + (it.area ? '（' + esc(it.area) + '）' : '') +
-          (it.price ? ' · 参考价约¥' + esc(it.price) + '/晚（参考价，非实时房价，核验日期 2026-12-07）' : '') + '</li>';
+          (it.price ? ' · 参考价' + esc(it.price) + '（非实时房价，核验日期 2026-12-07）' : '') + '</li>';
       }).join('');
       return '<h5>🏨 酒店推荐</h5>' +
-        (h.area ? '<p>建议住在' + esc(h.area) + '一带：</p>' : '') + '<ul>' + items + '</ul>';
+        (h.area ? '<p>' + esc(h.area) + '</p>' : '') + '<ul>' + items + '</ul>';
     }
   } catch (e) { /* 数据未就绪时回退 */ }
   return '';
