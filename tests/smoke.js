@@ -1218,7 +1218,166 @@ const asyncDone7 = (async () => {
 })();
 
 
-Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5, asyncDone6, asyncDone7]).then(() => {
+/* ---------- v1.3.6：新建行程照 Gooh 做 ---------- */
+const asyncDone8 = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+  w.fetch = function () { return Promise.reject(new Error('offline')); };
+  function fmtD(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+  const d1 = new Date(); d1.setDate(d1.getDate() + 3);
+  const d2 = new Date(); d2.setDate(d2.getDate() + 8);
+
+  /* ---- H1：单页表单入口与字段 ---- */
+  click(w, d.getElementById('btn-new-trip'));
+  check('新建入口进单页表单（非旧弹层）', d.getElementById('view-create').classList.contains('active') && !d.getElementById('sheet-trip').classList.contains('open'));
+  check('单页表单字段齐全', d.getElementById('cf-dest-box') && d.getElementById('cf-dates-box') && d.getElementById('cf-name') && d.getElementById('btn-cf-blank') && d.getElementById('btn-cf-plan'));
+  check('计划名默认“我的旅行计划”', d.getElementById('cf-name').value === '我的旅行计划');
+  check('热门推荐含重庆/北京/成都/昆明', ['重庆', '北京', '成都', '昆明'].every(function (n) { return !!d.querySelector('[data-cfhot="' + n + '"]'); }));
+  click(w, d.querySelector('[data-cfhot="重庆"]'));
+  click(w, d.querySelector('[data-cfhot="北京"]'));
+  check('点热门城市 chips 加入目的地', d.querySelectorAll('#cf-chips .cf-chip').length === 2);
+  click(w, d.querySelector('#cf-chips [data-cfdel="北京"]'));
+  check('目的地 chip 带 × 可删', d.querySelectorAll('#cf-chips .cf-chip').length === 1);
+  click(w, d.querySelector('[data-cfhot="北京"]'));
+
+  /* ---- H2：目的地选择器 ---- */
+  click(w, d.getElementById('cf-dest-box'));
+  check('目的地弹层打开', d.getElementById('sheet-dest').classList.contains('open'));
+  check('目的地弹层有国内/国外 tab 与 A-Z 索引', !!d.querySelector('[data-desttab="domestic"]') && !!d.querySelector('[data-desttab="overseas"]') && d.querySelectorAll('#dest-az [data-az]').length > 10);
+  check('目的地热门九宫格已渲染', d.querySelectorAll('#dest-body .dest-hot-grid .chip').length === 9);
+  setInput(w, d.getElementById('dest-search'), '成都');
+  check('目的地搜索“成都”出结果', !!d.querySelector('[data-dest="成都"]'));
+  click(w, d.querySelector('[data-dest="成都"]'));
+  check('搜索结果点选加入目的地', d.querySelectorAll('#cf-chips .cf-chip').length === 3);
+  click(w, d.querySelector('[data-desttab="overseas"]'));
+  check('国外 tab 显示即将上线、不造假数据', d.getElementById('dest-body').textContent.indexOf('国外城市即将上线') > -1 && d.getElementById('dest-body').textContent.indexOf('巴黎') === -1);
+  click(w, d.querySelector('[data-desttab="domestic"]'));
+  click(w, d.getElementById('btn-dest-done'));
+  await sleep(300); /* closeSheet 滑出动画 220ms 后才摘掉 open */
+  check('目的地弹层确定后关闭', !d.getElementById('sheet-dest').classList.contains('open'));
+
+  /* ---- H3：日期选择器（具体日期模式） ---- */
+  click(w, d.getElementById('cf-dates-box'));
+  check('日期弹层打开', d.getElementById('sheet-dates').classList.contains('open'));
+  check('日期弹层有具体日期/天数两种模式', !!d.querySelector('[data-datemode="dates"]') && !!d.querySelector('[data-datemode="days"]'));
+  function goToMonth(y, m) {
+    let guard = 0;
+    while ((w.dateSheet.y !== y || w.dateSheet.m !== m) && guard++ < 14) {
+      const cur = new Date(w.dateSheet.y, w.dateSheet.m, 1), tgt = new Date(y, m, 1);
+      click(w, d.getElementById(tgt > cur ? 'btn-date-next' : 'btn-date-prev'));
+    }
+  }
+  goToMonth(d1.getFullYear(), d1.getMonth());
+  click(w, d.querySelector('[data-date="' + fmtD(d1) + '"]'));
+  goToMonth(d2.getFullYear(), d2.getMonth());
+  click(w, d.querySelector('[data-date="' + fmtD(d2) + '"]'));
+  check('具体日期模式选出起止', d.getElementById('date-summary').textContent.indexOf('共 6 天') > -1);
+  click(w, d.getElementById('btn-dates-save'));
+  check('选好日期回填表单', d.getElementById('cf-dates-text').textContent.indexOf('共6天') > -1);
+  check('节假日表：春节/国庆/非节假日', w.holidayNameFor('2026-02-17') === '春节' && w.holidayNameFor('2026-10-01') === '国庆' && w.holidayNameFor('2026-12-07') === '');
+  w.dateSheet = { mode: 'dates', y: 2026, m: 1, selStart: '2026-02-17', selEnd: '2026-02-19', days: 3, wxCity: '', wxLoaded: true };
+  w.renderDatesSheet();
+  check('日期格节假日标记显示“春节”', (d.querySelector('[data-date="2026-02-17"] .hol') || {}).textContent === '春节');
+
+  /* ---- H4：天数模式 ---- */
+  w.openDatesSheet();
+  click(w, d.querySelector('[data-datemode="days"]'));
+  goToMonth(d1.getFullYear(), d1.getMonth());
+  click(w, d.querySelector('[data-date="' + fmtD(d1) + '"]'));
+  click(w, d.getElementById('btn-days-inc'));
+  click(w, d.getElementById('btn-days-inc'));
+  check('天数模式步进改天数', d.getElementById('date-summary').textContent.indexOf('共 8 天') > -1);
+  click(w, d.getElementById('btn-dates-save'));
+  check('天数模式保存后回填 8 天', d.getElementById('cf-dates-text').textContent.indexOf('共8天') > -1);
+
+  /* ---- H5：选点页 ---- */
+  click(w, d.getElementById('btn-cf-plan'));
+  check('帮我规划进选点页', d.getElementById('view-pick').classList.contains('active'));
+  check('选点页标题为第一城市', d.getElementById('pick-city-title').textContent.indexOf('重庆') > -1);
+  check('选点页有提示行', d.querySelector('.pick-hint').textContent.indexOf('选择地点，行程智能填充至行程中') > -1);
+  check('选点页景点卡片带图/评分/收藏/加入', d.querySelectorAll('#pick-list .pick-card').length > 0 && !!d.querySelector('#pick-list .spot-thumb') && !!d.querySelector('#pick-list .spot-rating') && !!d.querySelector('#pick-list .wish-btn') && !!d.querySelector('#pick-list [data-pickspot]'));
+  click(w, d.querySelectorAll('#pick-list [data-pickspot]')[0]);
+  click(w, d.querySelectorAll('#pick-list [data-pickspot]')[1]);
+  check('选 2 个地点后生成计划计数为 2', d.getElementById('btn-pick-generate').textContent.indexOf('(2)') > -1);
+  click(w, d.querySelector('[data-picktab="guide"]'));
+  check('热门攻略 tab 显示城市攻略', d.getElementById('pick-list').textContent.indexOf('打卡') > -1);
+  click(w, d.querySelector('[data-picktab="spots"]'));
+
+  /* ---- H6：方案预览页 ---- */
+  click(w, d.getElementById('btn-pick-generate'));
+  check('生成计划进方案预览页', d.getElementById('view-preview').classList.contains('active'));
+  check('预览页日期 tab 按 D1 12.7 周一格式', d.querySelectorAll('#preview-day-tabs .day-tab').length === 8 && /D1 \d+\.\d+ 周/.test(d.querySelector('#preview-day-tabs .day-tab').textContent));
+  check('预览页当天有行程卡片', d.querySelectorAll('#preview-list .stop').length >= 2);
+  check('预览卡片可拖拽（draggable）', !!d.querySelector('#preview-list [data-pvstop][draggable="true"]'));
+  click(w, d.getElementById('btn-preview-route'));
+  check('一键规划最优路线出结果', d.getElementById('preview-route-result').style.display !== 'none' && d.getElementById('preview-route-result').textContent.indexOf('已按最近距离排好顺序') > -1);
+  check('规划后段间标直线距离', d.querySelectorAll('#preview-list .route-leg').length > 0);
+  const pvCards = d.querySelectorAll('#preview-list [data-pvstop]');
+  const pvId1 = pvCards[0].getAttribute('data-pvstop'), pvId2 = pvCards[1].getAttribute('data-pvstop');
+  w.swapPreviewStops(pvId1, pvId2);
+  w.renderPreviewPage();
+  const pvCards2 = d.querySelectorAll('#preview-list [data-pvstop]');
+  /* 换时间即换顺序：按时间重排后两张卡片的位置互换（时间文本本身仍按 09:00/11:00 顺序显示） */
+  check('预览拖拽换位：两站卡片位置互换', pvCards2[0].getAttribute('data-pvstop') === pvId2 && pvCards2[1].getAttribute('data-pvstop') === pvId1);
+
+  /* ---- H7：保存方案进详情页 ---- */
+  click(w, d.getElementById('btn-preview-save'));
+  check('保存方案进详情页', d.getElementById('view-detail').classList.contains('active'));
+  const saved = w.store.trips[0];
+  check('保存的行程有计划名与 3 个城市', saved.name === '我的旅行计划' && saved.cities.length === 3 && saved.dest.indexOf('重庆') > -1);
+  check('保存的行程含生成的行程点', (saved.stops || []).length >= 2);
+  check('保存的行程共 8 天', w.dayList(saved).length === 8);
+  check('详情页标题显示计划名', d.querySelector('#trip-head h2').textContent === '我的旅行计划');
+
+  /* ---- H8：直接创建空白行程 ---- */
+  click(w, d.getElementById('nav-trips'));
+  click(w, d.getElementById('btn-new-trip'));
+  click(w, d.querySelector('[data-cfhot="上海"]'));
+  click(w, d.getElementById('btn-cf-blank'));
+  const blank = w.store.trips[0];
+  check('直接创建进详情页且为空白行程', d.getElementById('view-detail').classList.contains('active') && (blank.stops || []).length === 0 && blank.cities[0].name === '上海');
+
+  /* ---- H9：返回键逐级回退（创建→选点→预览） ---- */
+  const domB = makeDom(null, { capAppMock: true });
+  const wB = domB.w, dB = domB.dom.window.document;
+  wB.fetch = function () { return Promise.reject(new Error('offline')); };
+  wB.openCreateFlow();
+  wB.toggleCreateCity('重庆');
+  wB.openPickPage();
+  wB.createFlow.picked['重庆'] = [wB.pickSpotsFor('重庆')[0][0]];
+  wB.openPreviewPage();
+  check('返回测试：预览页已打开', dB.getElementById('view-preview').classList.contains('active'));
+  domB.capAppMock.pressBack();
+  check('返回键：预览→选点', dB.getElementById('view-pick').classList.contains('active'));
+  domB.capAppMock.pressBack();
+  check('返回键：选点→新建表单', dB.getElementById('view-create').classList.contains('active'));
+  domB.capAppMock.pressBack();
+  check('返回键：新建表单→首页', dB.getElementById('view-trips').classList.contains('active'));
+
+  /* ---- H10：旧数据兼容（无 name 的老行程 + 想去清单原样保留） ---- */
+  const legacy = { trips: [{
+    id: 'oldK', dest: '西安', start: '2026-12-10', end: '2026-12-11', people: 2,
+    color: '#ff7a45', cover: 0,
+    stops: [{ id: 's1', date: '2026-12-10', time: '09:00', place: '兵马俑', cat: '景点', no: '', note: '', city: '西安' }],
+    expenses: [{ id: 'e1', amount: 120, cat: '门票', payer: '我', note: '兵马俑', date: '2026-12-10' }],
+    packing: [{ id: 'p1', name: '身份证', group: '证件', done: true }]
+  }], wishlist: [{ city: '北京', spot: '故宫' }] };
+  const domK = makeDom(legacy);
+  const wK = domK.w, dK = domK.dom.window.document;
+  wK.fetch = function () { return Promise.reject(new Error('offline')); };
+  wK.openCreateFlow();
+  wK.toggleCreateCity('上海');
+  click(wK, dK.getElementById('btn-cf-blank'));
+  check('兼容：新行程创建后老行程仍在', wK.store.trips.length === 2 && !!wK.getTrip('oldK'));
+  check('兼容：老行程开支/行李原样保留', wK.getTrip('oldK').expenses.length === 1 && wK.getTrip('oldK').packing.length === 1);
+  check('兼容：想去清单原样保留', wK.store.wishlist.length === 1 && wK.store.wishlist[0].spot === '故宫');
+  wK.openTrip('oldK');
+  check('兼容：无 name 的老行程标题回落为目的地', dK.querySelector('#trip-head h2').textContent === '西安');
+  check('v1.3.6 实例零 console 错误', errors.length === 0 && domB.errors.length === 0 && domK.errors.length === 0, errors.slice(0, 3).join(' | ') + domB.errors.slice(0, 3).join(' | ') + domK.errors.slice(0, 3).join(' | '));
+})();
+
+
+Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5, asyncDone6, asyncDone7, asyncDone8]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });

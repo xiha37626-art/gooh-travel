@@ -162,6 +162,83 @@
       </div>
     </section>
 
+    <!-- v1.3.6：新建行程（照 Gooh 做）——单页表单 -->
+    <section id="view-create" class="view">
+      <div class="planner-head">
+        <button class="mini-btn back-btn" id="btn-create-back" type="button">‹ 返回</button>
+        <h2>新建旅行</h2>
+        <p>选好目的地和日期，再决定自己排还是帮你规划</p>
+      </div>
+      <div class="cf-card">
+        <label class="cf-label">打算去哪里？</label>
+        <button class="cf-dest-box" id="cf-dest-box" type="button">
+          <span class="cf-dest-ph" id="cf-dest-ph">📍 点这里选择目的地，可多选</span>
+          <span class="cf-dest-arrow">›</span>
+        </button>
+        <div class="cf-chips" id="cf-chips"></div>
+        <div class="cf-sub">为你推荐</div>
+        <div class="cf-hot" id="cf-hot"></div>
+        <div id="cf-permit" class="permit-banner" style="display:none">🛂 <b>证件提醒</b>：行程包含香港 / 澳门，内地居民需持有效《往来港澳通行证》及有效签注，身份证不能代替。请提前在户口所在地出入境管理部门办理，并确认签注在有效期内。</div>
+      </div>
+      <div class="cf-card">
+        <label class="cf-label">想要玩几天？</label>
+        <button class="cf-dest-box" id="cf-dates-box" type="button">
+          <span class="cf-dest-ph" id="cf-dates-text">📅 请选择出行日期</span>
+          <span class="cf-dest-arrow">›</span>
+        </button>
+        <p class="hint">点开可按具体日期或天数来选，每天下面有天气图标（未来 7 天预报窗口内）。</p>
+      </div>
+      <div class="cf-card">
+        <label class="cf-label" for="cf-name">给计划取个名字</label>
+        <input class="cf-name-input" id="cf-name" type="text" placeholder="我的旅行计划" maxlength="30" value="我的旅行计划">
+      </div>
+      <div class="cf-actions">
+        <button class="btn ghost block" id="btn-cf-blank" type="button">直接创建</button>
+        <button class="btn block" id="btn-cf-plan" type="button">✨ 帮我规划</button>
+      </div>
+      <p class="hint" style="text-align:center">“直接创建”建一个空白行程，进去再自己加地点；“帮我规划”先挑地点，再生成排好顺序的方案。</p>
+    </section>
+
+    <!-- v1.3.6：选点页（帮我规划） -->
+    <section id="view-pick" class="view">
+      <div class="planner-head">
+        <button class="mini-btn back-btn" id="btn-pick-back" type="button">‹ 返回</button>
+        <h2 id="pick-city-title">选择地点</h2>
+        <p id="pick-city-sub"></p>
+      </div>
+      <div class="pick-city-chips" id="pick-city-chips"></div>
+      <div class="pick-tabs" id="pick-tabs">
+        <button class="pick-tab on" data-picktab="spots" type="button">热门地点</button>
+        <button class="pick-tab" data-picktab="guide" type="button">热门攻略</button>
+      </div>
+      <p class="pick-hint">💡 选择地点，行程智能填充至行程中，省心又省时！</p>
+      <div id="pick-list"></div>
+      <div class="cf-actions">
+        <button class="btn ghost block" id="btn-pick-blank" type="button">创建空白计划</button>
+        <button class="btn block" id="btn-pick-generate" type="button">生成计划 (0)</button>
+      </div>
+    </section>
+
+    <!-- v1.3.6：方案预览页 -->
+    <section id="view-preview" class="view">
+      <div class="planner-head">
+        <button class="mini-btn back-btn" id="btn-preview-back" type="button">‹ 返回</button>
+        <h2 id="preview-title">方案预览</h2>
+        <p id="preview-sub"></p>
+      </div>
+      <div class="day-tabs" id="preview-day-tabs"></div>
+      <div class="route-bar" id="preview-route-bar">
+        <button class="btn block" id="btn-preview-route" type="button">🧭 一键规划最优路线，出行更省时</button>
+        <div class="route-result" id="preview-route-result" style="display:none"></div>
+      </div>
+      <div class="timeline" id="preview-list"></div>
+      <p class="hint" id="preview-drag-hint" style="text-align:center">长按卡片可拖拽调顺序（电脑端直接拖）；手机上也可以点卡片上的 ↑ ↓ 微调。</p>
+      <div class="cf-actions">
+        <button class="btn ghost block" id="btn-preview-blank" type="button">创建空白计划</button>
+        <button class="btn block" id="btn-preview-save" type="button">保存当前方案</button>
+      </div>
+    </section>
+
     <!-- 旅行详情 -->
     <section id="view-detail" class="view">
       <div class="trip-head" id="trip-head"></div>
@@ -344,6 +421,58 @@
     <div class="btn-row">
       <button class="btn ghost" id="btn-trip-cancel">取消</button>
       <button class="btn" id="btn-trip-save">创建旅行</button>
+    </div>
+  </div>
+</div>
+
+<!-- v1.3.6：目的地选择器（底部弹层） -->
+<div class="sheet" id="sheet-dest">
+  <div class="sheet-body dest-sheet">
+    <h2>请选择目的地</h2>
+    <div class="field">
+      <input id="dest-search" type="search" placeholder="🔍 搜索城市：汉字 / 拼音 / 首字母，如 重庆 / chongqing / cq" maxlength="20" autocomplete="off">
+    </div>
+    <div class="dest-tabs">
+      <button class="dest-tab on" data-desttab="domestic" type="button">国内</button>
+      <button class="dest-tab" data-desttab="overseas" type="button">国外</button>
+    </div>
+    <div class="dest-wrap">
+      <div id="dest-body"></div>
+      <div class="dest-az" id="dest-az"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn block" id="btn-dest-done" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- v1.3.6：日期选择器（底部弹层） -->
+<div class="sheet" id="sheet-dates">
+  <div class="sheet-body">
+    <h2>选择日期</h2>
+    <div class="date-modes">
+      <button class="date-mode on" data-datemode="dates" type="button">具体日期</button>
+      <button class="date-mode" data-datemode="days" type="button">天数</button>
+    </div>
+    <div class="date-month-nav">
+      <button class="mini-btn" id="btn-date-prev" type="button">‹ 上月</button>
+      <b id="date-month-label"></b>
+      <button class="mini-btn" id="btn-date-next" type="button">下月 ›</button>
+    </div>
+    <div id="date-cal"></div>
+    <div class="date-days-row" id="date-days-row" style="display:none">
+      <span>出行天数</span>
+      <div class="stepper">
+        <button id="btn-days-dec" type="button">−</button>
+        <span id="date-days-num">6 天</span>
+        <button id="btn-days-inc" type="button">＋</button>
+      </div>
+    </div>
+    <p class="hint" id="date-summary"></p>
+    <p class="hint">节假日来自国务院办公厅《关于 2026 年部分节假日安排的通知》（国办发明电〔2025〕7 号），仅标注 2026 年；天气图标为未来 7 天真实预报，窗口外不显示。</p>
+    <div class="btn-row">
+      <button class="btn ghost" id="btn-dates-cancel" type="button">取消</button>
+      <button class="btn" id="btn-dates-save" type="button">保存</button>
     </div>
   </div>
 </div>
