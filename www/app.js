@@ -22,8 +22,6 @@ function mapExpenseCat(cat) {
   if (cat === '门票' || cat === '景点') return '门票';
   return '其他';
 }
-var WEATHER_TEXT = { 0: '晴', 1: '晴间多云', 2: '多云', 3: '阴', 45: '雾', 48: '雾凇', 51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '冻毛毛雨', 57: '冻毛毛雨', 61: '小雨', 63: '中雨', 65: '大雨', 66: '冻雨', 67: '冻雨', 71: '小雪', 73: '中雪', 75: '大雪', 77: '雪粒', 80: '阵雨', 81: '阵雨', 82: '暴雨', 85: '阵雪', 86: '阵雪', 95: '雷阵雨', 96: '雷阵雨伴冰雹', 99: '雷阵雨伴冰雹' };
-
 /* ---------- 城市库见 www/cities.js（tools/gen-cities.js 生成：45 重点城 + 全国地级市 + 主要县城，共 1700+ 地名） ---------- */
 
 /* ---------- 地理 / 路线工具（本地计算，全部为估算） ---------- */
@@ -1815,6 +1813,23 @@ function fetchJsonTimeout(url, ms) {
       .catch(function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
   });
 }
+/* 取文本版（中国天气网返回 JSONP/HTML，非 JSON；与 fetchJsonTimeout 同款 8 秒超时）。
+   注意：fetch 不能自定 User-Agent / Referer（浏览器禁用的请求头），用 WebView 默认头请求；
+   weather.com.cn 无 CORS 头时会被跨域拦截，调用方按失败处理、走下一级，不抛错。 */
+function fetchTextTimeout(url, ms) {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  var timeoutMs = ms || WX_TIMEOUT_MS;
+  return new Promise(function (resolve, reject) {
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout ' + timeoutMs + 'ms')); } }, timeoutMs);
+    fetch(url).then(function (r) {
+      if (done) return;
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.text();
+    }).then(function (t) { if (!done) { done = true; clearTimeout(timer); resolve(t); } })
+      .catch(function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+  });
+}
 /* 兼容旧调用：无超时限制的普通 fetch JSON */
 function fetchJsonSafe(url) {
   if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
@@ -2008,15 +2023,43 @@ function locateMe() {
   });
 }
 
-/* ---------- v1.3.2：目的地天气（多源回退；真实预报优先，气候参考仅为最后兜底） ----------
-   v1.3.1 只有 Open-Meteo 单一境外源：大陆网络不稳定时直接失败。改为：
-   Open-Meteo → wttr.in → 7timer（均为免 key）→ 本地 CLIMATE 当季气候参考。
+/* ---------- v1.3.3：目的地天气（只用国内源；真实预报优先，气候参考仅为最后兜底） ----------
+   v1.3.2 的 Open-Meteo → wttr.in → 7timer 全是境外源，大陆网络下不稳定，全部下线（含 Open-Meteo
+   geocoding：两新源按城市名/城市代码查询，不再需要经纬度）。
+   新回退链（WEATHER-SOURCES-v1.3.3.md，2026-12-07 curl 实测）：
+   uapis.cn（主，免 key 免注册，城市名直查，一次调用取全 7 日预报）→ 中国天气网 weather.com.cn
+   （备，需 45 城代码表；当天走 dingzhi 当日接口，其余日期解析 7 日页内嵌 hour3data 逐 3 小时数据
+   推导逐日高低温）→ 本地 CLIMATE 当季气候参考。
    每个源 8 秒超时；真实预报标注来源与更新时间；气候参考必须标注“气候参考，非实时预报”，
    绝不冒充实时预报；全部失败（含无气候数据）时显示“天气暂不可用”并给重试按钮。
-   城市经纬度优先用城市库已有数据，缺失才调 Open-Meteo geocoding。 */
+   注意：weather.com.cn 未公开接口、无 CORS 头，WebView 内可能被跨域拦截——失败时静默走下一级，
+   不抛错；uapis.cn 实测回 Access-Control-Allow-Origin: https://localhost，主源可在 App 内用。 */
 var weatherCache = {};
 var weatherPending = {};
-var WX_SOURCE_LABEL = { 'open-meteo': 'Open-Meteo', 'wttr': 'wttr.in', '7timer': '7timer' };
+var wxUapisCache = {}; /* uapis.cn 按城市缓存整份 7 日预报：一次调用覆盖行程每一天 */
+var wxCurrent = {}; /* 每个天气芯片当前应显示的 city|date：后发起的请求接管芯片，先发起的旧请求回来不再画（切日子/重进详情页时不串日） */
+var WX_SOURCE_LABEL = { 'uapis': 'uapis.cn', 'weather-cn': '中国天气网' };
+/* 中国天气网 9 位城市代码（45 重点城；WEATHER-SOURCES-v1.3.3.md §4，2026-12-07 核验 45/45）。
+   注意同名区县陷阱：西安 101110101（非 101050311），大同 101100201（非 101050910）。非 45 城走 uapis.cn 直查，不用代码表。 */
+var WX_CITY_CODE = {
+  '北京': '101010100', '上海': '101020100', '广州': '101280101', '深圳': '101280601', '成都': '101270101',
+  '重庆': '101040100', '西安': '101110101', '杭州': '101210101', '南京': '101190101', '武汉': '101200101',
+  '长沙': '101250101', '昆明': '101290101', '大理': '101290201', '丽江': '101291401', '厦门': '101230201',
+  '青岛': '101120201', '天津': '101030100', '苏州': '101190401', '香港': '101320101', '澳门': '101330101',
+  '三亚': '101310201', '哈尔滨': '101050101', '沈阳': '101070101', '济南': '101120101', '郑州': '101180101',
+  '福州': '101230101', '南昌': '101240101', '贵阳': '101260101', '兰州': '101160101', '乌鲁木齐': '101130101',
+  '宁波': '101210401', '无锡': '101190201', '扬州': '101190601', '泉州': '101230501', '桂林': '101300501',
+  '张家界': '101251101', '洛阳': '101180901', '烟台': '101120501', '拉萨': '101140101', '西宁': '101150101',
+  '呼和浩特': '101080101', '大同': '101100201', '延安': '101110300', '嘉兴': '101210301', '黄山': '101221001'
+};
+function wxTodayStr() {
+  var n = new Date();
+  return n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+}
+function wxDateAdd(dateStr, n) {
+  var t = new Date(+dateStr.slice(0, 4), +dateStr.slice(5, 7) - 1, +dateStr.slice(8, 10) + n);
+  return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+}
 function wxUpdatedNow() {
   var now = new Date();
   return (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
@@ -2038,59 +2081,110 @@ function climateFor(city, dateStr) {
   } catch (e) { /* 数据文件未就绪时静默降级 */ }
   return null;
 }
-function wxFromOpenMeteo(lat, lng, dateStr) {
-  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
-    '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&start_date=' + dateStr + '&end_date=' + dateStr;
-  return fetchJsonTimeout(url, WX_TIMEOUT_MS).then(function (j) {
-    var d = j && j.daily;
-    if (!d || !d.time || !d.time.length || d.temperature_2m_max[0] == null) throw new Error('no forecast');
-    return { hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], desc: WEATHER_TEXT[d.weather_code[0]] || '多云', source: 'open-meteo', updated: wxUpdatedNow() };
-  });
-}
-/* wttr.in WWO 天气码 → 中文 */
-var WWO_TEXT = { '113': '晴', '116': '多云', '119': '阴', '122': '阴', '143': '雾', '176': '阵雨', '179': '雨夹雪', '182': '雨夹雪', '185': '毛毛雨', '200': '雷阵雨', '227': '小雪', '230': '大雪', '248': '雾', '260': '雾', '263': '小雨', '266': '小雨', '281': '中雨', '284': '大雨', '293': '小雨', '296': '小雨', '299': '中雨', '302': '大雨', '305': '大雨', '308': '暴雨', '311': '冻雨', '314': '冻雨', '317': '冻雨', '320': '雨夹雪', '323': '小雪', '326': '小雪', '329': '中雪', '332': '大雪', '335': '大雪', '338': '大雪', '350': '冰雹', '353': '阵雨', '356': '阵雨', '359': '暴雨', '362': '雨夹雪', '365': '雨夹雪', '368': '小雪', '371': '中雪', '374': '冰雹', '377': '冰雹', '386': '雷阵雨', '389': '雷阵雨', '392': '雷阵雨伴雪', '395': '大雪' };
-function wxFromWttr(lat, lng, cityName, dateStr) {
-  var loc = (lat && lng) ? (lat + ',' + lng) : encodeURIComponent(cityName);
-  return fetchJsonTimeout('https://wttr.in/' + loc + '?format=j1', WX_TIMEOUT_MS).then(function (j) {
-    var arr = j && j.weather;
-    if (!arr || !arr.length) throw new Error('no wttr data');
+/* 主源 uapis.cn：免 key 免注册，城市名直查；一次调用返回 7 日 forecast[]，按 date 对齐到行程的每一天。
+   实测 2026-12-07：北京 阴 2/-5℃、广州 雷阵雨 26/23℃，与中国天气网交叉核对一致。 */
+function wxFromUapis(cityName, dateStr) {
+  var cached = wxUapisCache[cityName];
+  var p = cached ? Promise.resolve(cached)
+    : fetchJsonTimeout('https://uapis.cn/api/v1/misc/weather?city=' + encodeURIComponent(cityName) + '&forecast=true&extended=true', WX_TIMEOUT_MS)
+      .then(function (j) {
+        var fc = j && j.forecast;
+        if (!fc || !fc.length) throw new Error('no uapis forecast');
+        wxUapisCache[cityName] = fc;
+        return fc;
+      });
+  return p.then(function (fc) {
     var day = null;
-    for (var i = 0; i < arr.length; i++) if (arr[i].date === dateStr) { day = arr[i]; break; }
-    if (!day) throw new Error('no wttr day');
-    var hourly = day.hourly || [];
-    var mid = hourly[4] || hourly[Math.floor(hourly.length / 2)] || hourly[0];
-    var code = (mid && mid.weatherCode) || (hourly[0] && hourly[0].weatherCode);
-    var hi = parseFloat(day.maxtempC), lo = parseFloat(day.mintempC);
-    if (isNaN(hi) || isNaN(lo)) throw new Error('no wttr temp');
-    return { hi: hi, lo: lo, desc: WWO_TEXT[String(code)] || '多云', source: 'wttr', updated: wxUpdatedNow() };
+    for (var i = 0; i < fc.length; i++) if (fc[i].date === dateStr) { day = fc[i]; break; }
+    if (!day || day.temp_max == null || day.temp_min == null) throw new Error('no uapis day ' + dateStr);
+    return { hi: day.temp_max, lo: day.temp_min, desc: day.weather_day || '多云', source: 'uapis', updated: wxUpdatedNow() };
   });
 }
-/* 7timer civil 产品天气串 → 中文 */
-var SEVEN_TIMER_TEXT = { 'clearday': '晴', 'clearnight': '晴', 'pcloudyday': '多云', 'pcloudynight': '多云', 'mcloudyday': '多云', 'mcloudynight': '多云', 'cloudyday': '阴', 'cloudynight': '阴', 'humidday': '多云', 'humidnight': '多云', 'lightrainday': '小雨', 'lightrainnight': '小雨', 'oshowerday': '阵雨', 'oshowernight': '阵雨', 'ishowerday': '阵雨', 'ishowernight': '阵雨', 'lightsnowday': '小雪', 'lightsnownight': '小雪', 'rainday': '中雨', 'rainnight': '中雨', 'snowday': '中雪', 'snownight': '中雪', 'rainsnowday': '雨夹雪', 'rainsnownight': '雨夹雪', 'tsday': '雷阵雨', 'tsnight': '雷阵雨', 'tsrainday': '雷阵雨', 'tsrainnight': '雷阵雨', 'fogday': '雾', 'fognight': '雾', 'windyday': '大风', 'windynight': '大风' };
-function wxFrom7Timer(lat, lng, dateStr) {
-  /* 7timer 只支持 http 时会被混合内容拦截，实测 https 同样可用，故用 https */
-  var url = 'https://www.7timer.info/bin/api.pl?lon=' + lng + '&lat=' + lat + '&product=civil&output=json';
-  return fetchJsonTimeout(url, WX_TIMEOUT_MS).then(function (j) {
-    var ds = j && j.dataseries;
-    if (!ds || !ds.length || !j.init) throw new Error('no 7timer data');
-    var initMs = Date.UTC(+j.init.slice(0, 4), +j.init.slice(4, 6) - 1, +j.init.slice(6, 8), +j.init.slice(8, 10));
-    var hi = null, lo = null, noon = null, noonDiff = Infinity;
-    ds.forEach(function (e) {
-      var t = new Date(initMs + (+e.timepoint || 0) * 3600000 + 8 * 3600000); /* 转北京时间 */
-      var ds2 = t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
-      if (ds2 !== dateStr) return;
-      if (e.temp2m != null) { hi = hi == null ? e.temp2m : Math.max(hi, e.temp2m); lo = lo == null ? e.temp2m : Math.min(lo, e.temp2m); }
-      var diff = Math.abs(t.getUTCHours() - 12);
-      if (diff < noonDiff) { noonDiff = diff; noon = e; }
+/* 备源中国天气网 7 日页：解析内嵌 var hour3data（逐 3 小时时段，北京时间）。
+   实测结构：{"1d":[...8 条...], "23d":[[...],[...]], "7d":[[...]...]}，三组时段有重叠；
+   每条 "07日23时,n01,多云,-2℃,北风,<3级,0"（时间、天气码、天气、温度、风向、风力、降水概率）。
+   逐日最高/最低温 = 当日各时段温度的最大/最小值；白天天气 = 白天时段（08–17 时）出现最多的天气。 */
+function wxParseHour3data(html, dateStr) {
+  var idx = html.indexOf('var hour3data');
+  if (idx < 0) throw new Error('no hour3data');
+  var start = html.indexOf('{', idx);
+  if (start < 0) throw new Error('no hour3data obj');
+  var depth = 0, inStr = false, esc = false, end = -1;
+  for (var i = start; i < html.length; i++) {
+    var c = html.charAt(i);
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; }
+    else if (c === '"') inStr = true;
+    else if (c === '{') depth++;
+    else if (c === '}') { depth--; if (depth === 0) { end = i; break; } }
+  }
+  if (end < 0) throw new Error('hour3data unbalanced');
+  var data;
+  try { data = JSON.parse(html.slice(start, end + 1)); } catch (e) { throw new Error('hour3data parse'); }
+  var slots = {}; /* 日号 -> [{hour, temp, desc}]，三组重叠时段按（日，时）去重 */
+  function addSlot(s) {
+    if (typeof s !== 'string') return;
+    var parts = s.split(',');
+    if (parts.length < 4) return;
+    var m = parts[0].match(/^(\d{1,2})日(\d{1,2})时$/);
+    if (!m) return;
+    var temp = parseFloat(parts[3]);
+    if (isNaN(temp)) return;
+    var day = parseInt(m[1], 10), hour = parseInt(m[2], 10);
+    var list = slots[day] || (slots[day] = []);
+    for (var k = 0; k < list.length; k++) if (list[k].hour === hour) return;
+    list.push({ hour: hour, temp: temp, desc: parts[2] || '多云' });
+  }
+  function walk(v) {
+    if (typeof v === 'string') addSlot(v);
+    else if (v && typeof v === 'object') { for (var k in v) walk(v[k]); }
+  }
+  walk(data);
+  /* 7 日窗口 = 今天…今天+6（本地日期）；7 天内日号唯一，跨月也不会歧义 */
+  var today = wxTodayStr();
+  for (var d = 0; d < 7; d++) {
+    var ds = wxDateAdd(today, d);
+    if (ds !== dateStr) continue;
+    var list = slots[parseInt(ds.slice(8, 10), 10)];
+    if (!list || !list.length) throw new Error('no weather.cn day ' + dateStr);
+    var hi = null, lo = null, dayDesc = {}, dayCount = 0, allDesc = {};
+    list.forEach(function (s) {
+      if (hi == null || s.temp > hi) hi = s.temp;
+      if (lo == null || s.temp < lo) lo = s.temp;
+      allDesc[s.desc] = (allDesc[s.desc] || 0) + 1;
+      if (s.hour >= 8 && s.hour <= 17) { dayDesc[s.desc] = (dayDesc[s.desc] || 0) + 1; dayCount++; }
     });
-    if (hi == null || !noon) throw new Error('no 7timer day');
-    return { hi: hi, lo: lo, desc: SEVEN_TIMER_TEXT[noon.weather] || '多云', source: '7timer', updated: wxUpdatedNow() };
-  });
+    var pool = dayCount ? dayDesc : allDesc, desc = '多云', best = 0;
+    for (var k2 in pool) if (pool[k2] > best) { best = pool[k2]; desc = k2; }
+    return { hi: hi, lo: lo, desc: desc, source: 'weather-cn', updated: wxUpdatedNow() };
+  }
+  throw new Error('weather.cn date out of 7d window ' + dateStr);
+}
+/* 备源中国天气网：非 45 城无代码表时跳过本级（走 uapis.cn 直查或气候兜底）。
+   当天用 dingzhi 当日接口（hour3data 当天只有剩余时段，取不全当日高低温）；
+   其余日期解析 7 日页 hour3data。 */
+function wxFromWeatherCn(cityName, dateStr) {
+  var code = WX_CITY_CODE[cityName];
+  if (!code) return Promise.reject(new Error('no weather.cn code for ' + cityName));
+  if (dateStr === wxTodayStr()) {
+    return fetchTextTimeout('https://d1.weather.com.cn/dingzhi/' + code + '.html', WX_TIMEOUT_MS).then(function (txt) {
+      var m = txt.match(/"weatherinfo":(\{[^}]*\})/);
+      if (!m) throw new Error('no dingzhi weatherinfo');
+      var info;
+      try { info = JSON.parse(m[1]); } catch (e) { throw new Error('dingzhi parse'); }
+      var hi = parseFloat(info.temp), lo = parseFloat(info.tempn);
+      if (isNaN(hi) || isNaN(lo) || !info.weather) throw new Error('no dingzhi temp');
+      return { hi: hi, lo: lo, desc: info.weather, source: 'weather-cn', updated: wxUpdatedNow() };
+    });
+  }
+  return fetchTextTimeout('https://www.weather.com.cn/weather/' + code + '.shtml', WX_TIMEOUT_MS)
+    .then(function (txt) { return wxParseHour3data(txt, dateStr); });
 }
 function loadDayWeather(trip, dateStr, cityName, elId) {
   var targetId = elId || 'day-weather';
   var key = cityName + '|' + dateStr;
+  wxCurrent[targetId] = key; /* 本次请求接管芯片；旧请求即使后回来也不画 */
   function paint(w) {
+    if (wxCurrent[targetId] !== key) return; /* 已有更新的请求接管了这个芯片，旧结果不画 */
     var el = $(targetId);
     if (!el) return;
     if (!w) {
@@ -2111,31 +2205,16 @@ function loadDayWeather(trip, dateStr, cityName, elId) {
     if (b) b.addEventListener('click', function () {
       delete weatherCache[key];
       delete weatherPending[key];
+      delete wxUapisCache[cityName]; /* 重试要真重试：连整份 7 日预报缓存一起清 */
       el.innerHTML = '🌤️ 天气加载中…';
       loadDayWeather(trip, dateStr, cityName, targetId);
     });
   }
   if (weatherCache[key]) { paint(weatherCache[key]); return Promise.resolve(weatherCache[key]); }
   if (weatherPending[key]) return weatherPending[key].then(function (w) { paint(w); return w; });
-  var info = cityInfo(cityName);
-  var lat = info && info.lat, lng = info && info.lng;
-  function liveChain(lat2, lng2) {
-    return wxFromOpenMeteo(lat2, lng2, dateStr)
-      .catch(function () { return wxFromWttr(lat2, lng2, cityName, dateStr); })
-      .catch(function () { return wxFrom7Timer(lat2, lng2, dateStr); });
-  }
-  var p;
-  if (lat && lng) p = liveChain(lat, lng);
-  else {
-    p = fetchJsonTimeout('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityName) + '&count=1&language=zh&format=json', WX_TIMEOUT_MS)
-      .then(function (j) {
-        var r = j && j.results && j.results[0];
-        if (!r) throw new Error('no geo');
-        return liveChain(r.latitude, r.longitude);
-      })
-      .catch(function () { return wxFromWttr(null, null, cityName, dateStr); })
-      .catch(function () { throw new Error('no coords'); });
-  }
+  /* 国内源回退链：uapis.cn → 中国天气网 → 本地 CLIMATE；两源均按城市名/城市代码查询，不再用经纬度 */
+  var p = wxFromUapis(cityName, dateStr)
+    .catch(function () { return wxFromWeatherCn(cityName, dateStr); });
   var finalP = p.catch(function () { return climateFor(cityName, dateStr); })
     .then(function (w) { if (w) weatherCache[key] = w; delete weatherPending[key]; paint(w); return w; })
     .catch(function () { delete weatherPending[key]; paint(null); return null; });

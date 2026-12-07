@@ -316,7 +316,7 @@ const asyncDone = (async () => {
   setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
   click(w, d.getElementById('btn-trip-save'));
   const tripId = w.store.trips[0].id;
-  /* 天气：jsdom 无 fetch → Open-Meteo 请求失败，回退 CLIMATE 气候参考并标注来源 */
+  /* 天气：jsdom 无 fetch → uapis.cn 与中国天气网请求失败，回退 CLIMATE 气候参考并标注来源 */
   const wres = await w.loadDayWeather(w.getTrip(tripId), '2026-12-20', '北京');
   check('天气失败回退到气候参考', !!wres && wres.source === 'climate', JSON.stringify(wres));
   check('天气芯片标注气候参考非实时', d.getElementById('day-weather').innerHTML.includes('气候参考，非实时预报'));
@@ -496,69 +496,88 @@ const asyncDone5 = (async () => {
   check('定位授权实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 })();
 
-/* ---------- 实例 E：v1.3.2 天气多源回退（wttr / 7timer / 气候兜底 / 无数据重试 / 规划页） ---------- */
+/* ---------- 实例 E：v1.3.3 天气国内源回退（uapis.cn / 中国天气网 dingzhi+hour3data / 气候兜底 / 无数据重试 / 规划页） ---------- */
 const asyncDone3 = (async () => {
   const { w, errors } = makeDom(null);
   const d = w.document;
-  w.CLIMATE = { '北京': { winter: { hi: 2, lo: -8, desc: '干冷晴朗' } } };
+  w.CLIMATE = { '北京': { winter: { hi: 2, lo: -8, desc: '干冷晴朗' } }, '广州': { winter: { hi: 20, lo: 12, desc: '温暖多雨' } } };
+  /* 日期用相对今天计算：备源 hour3data 只覆盖今天…今天+6 的窗口 */
+  function dstr(off) { const t = new Date(); t.setDate(t.getDate() + off); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  function dnum(off) { const t = new Date(); t.setDate(t.getDate() + off); return t.getDate(); }
+  function respJson(obj) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(obj); }, text: function () { return Promise.resolve(JSON.stringify(obj)); } }); }
+  function respText(s) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.reject(new Error('not json')); }, text: function () { return Promise.resolve(s); } }); }
   w.openNewTrip();
   const nameInput = d.querySelector('#f-city-list .city-name');
   setInput(w, nameInput, '北京', 'change');
   setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
   click(w, d.getElementById('btn-trip-save'));
   const trip = w.getTrip(w.store.trips[0].id);
-  let scenario = 'wttr';
+  let scenario = 'uapis';
+  let uapisCalls = 0;
+  /* uapis.cn 主源：一次返回今天…今天+6 的 forecast[]；备源：广州 7 日页 hour3data（目标日 +3 天）与上海 dingzhi 当日 JSONP */
+  const uapisForecast = { city: '北京', forecast: [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+    return { date: dstr(i), week: '', temp_max: 3, temp_min: -5, weather_day: '晴', weather_night: '晴' };
+  }) };
+  const day3 = dnum(3);
+  const wcnSlots = [2, 5, 8, 11, 14, 17, 20, 23].map(function (h, i) {
+    return (day3 < 10 ? '0' : '') + day3 + '日' + (h < 10 ? '0' : '') + h + '时,' + (h >= 8 && h <= 17 ? 'd00' : 'n00') + ',晴,' + [-2, -1, 0, 2, 4, 5, 3, 1][i] + '℃,北风,<3级,0';
+  });
+  const wcnHtml = '<html><body><script>var hour3data={"7d":[[' + wcnSlots.map(function (s) { return '"' + s + '"'; }).join(',') + ']]};</script></body></html>';
+  const wcnDingzhi = 'var cityDZ101020100 ={"weatherinfo":{"city":"101020100","cityname":"上海","fctime":"202612071800","temp":"2℃","tempn":"-5℃","weather":"阴转多云","weathercode":"d2","weathercoden":"n1","wd":"北风","ws":"3级"}};var alarmDZ101020100 ={"w":[]}';
   w.fetch = function (url) {
     url = String(url);
-    if (scenario === 'wttr') {
-      if (url.indexOf('wttr.in') > -1) {
-        const hourly = [];
-        for (let i = 0; i < 8; i++) hourly.push({ weatherCode: '113' });
-        return fakeFetchOk({ weather: [{ date: '2026-12-20', maxtempC: '3', mintempC: '-5', hourly: hourly }] })(url);
-      }
-      return Promise.reject(new Error('open-meteo down'));
+    if (scenario === 'uapis') {
+      if (url.indexOf('uapis.cn') > -1) { uapisCalls++; return respJson(uapisForecast); }
+      return Promise.reject(new Error('backup not reached'));
     }
-    if (scenario === '7timer') {
-      if (url.indexOf('7timer') > -1) {
-        const ds = [0, 3, 6, 9, 12, 15, 18, 21].map(function (tp, i) {
-          return { timepoint: tp, temp2m: [-2, -1, 0, 2, 4, 5, 3, 1][i], weather: 'clearday' };
-        });
-        return fakeFetchOk({ init: '2026122100', dataseries: ds })(url);
-      }
-      return Promise.reject(new Error('upsteam down'));
+    if (scenario === 'wcn-7d') {
+      if (url.indexOf('uapis.cn') > -1) return Promise.reject(new Error('uapis down'));
+      if (url.indexOf('weather.com.cn/weather/101280101.shtml') > -1) return respText(wcnHtml);
+      return Promise.reject(new Error('unexpected url ' + url));
     }
-    if (scenario === 'openmeteo') {
-      if (url.indexOf('api.open-meteo.com/v1/forecast') > -1) {
-        const m = url.match(/start_date=(\d{4}-\d{2}-\d{2})/);
-        const dt = m ? m[1] : '2026-12-24';
-        return fakeFetchOk({ daily: { time: [dt], temperature_2m_max: [6], temperature_2m_min: [-2], weather_code: [0] } })(url);
-      }
-      return Promise.reject(new Error('offline'));
+    if (scenario === 'wcn-today') {
+      if (url.indexOf('uapis.cn') > -1) return Promise.reject(new Error('uapis down'));
+      if (url.indexOf('d1.weather.com.cn/dingzhi/101020100.html') > -1) return respText(wcnDingzhi);
+      return Promise.reject(new Error('unexpected url ' + url));
     }
     return Promise.reject(new Error('all down'));
   };
 
-  /* E1：Open-Meteo 失败 → wttr.in 拿到真实预报 */
-  scenario = 'wttr';
-  const wres1 = await w.loadDayWeather(trip, '2026-12-20', '北京');
-  check('天气 wttr 回退：拿到真实预报', !!wres1 && wres1.source === 'wttr' && wres1.hi === 3 && wres1.lo === -5 && wres1.desc === '晴', JSON.stringify(wres1));
-  check('天气 wttr 回退：芯片标注来源 wttr.in', d.getElementById('day-weather').innerHTML.indexOf('来源 wttr.in') > -1);
+  /* E1：uapis.cn 主源成功，拿到真实预报 */
+  scenario = 'uapis';
+  const wres1 = await w.loadDayWeather(trip, dstr(1), '北京');
+  check('天气 uapis.cn 主源：拿到真实预报', !!wres1 && wres1.source === 'uapis' && wres1.hi === 3 && wres1.lo === -5 && wres1.desc === '晴', JSON.stringify(wres1));
+  check('天气 uapis.cn 主源：芯片标注来源 uapis.cn', d.getElementById('day-weather').innerHTML.indexOf('来源 uapis.cn') > -1);
 
-  /* E2：Open-Meteo 与 wttr 都失败 → 7timer 拿到真实预报 */
-  scenario = '7timer';
-  const wres2 = await w.loadDayWeather(trip, '2026-12-21', '北京');
-  check('天气 7timer 回退：拿到真实预报', !!wres2 && wres2.source === '7timer' && wres2.hi === 5 && wres2.lo === -2 && wres2.desc === '晴', JSON.stringify(wres2));
-  check('天气 7timer 回退：芯片标注来源 7timer', d.getElementById('day-weather').innerHTML.indexOf('来源 7timer') > -1);
+  /* E1b：同城第二天复用整份 7 日预报缓存，不再发请求 */
+  const wres1b = await w.loadDayWeather(trip, dstr(2), '北京');
+  check('天气 uapis.cn 缓存：同城第二天不重复请求', uapisCalls === 1, 'calls=' + uapisCalls);
+  check('天气 uapis.cn 缓存：第二天预报正确', !!wres1b && wres1b.source === 'uapis' && wres1b.hi === 3 && wres1b.lo === -5, JSON.stringify(wres1b));
+
+  /* E2：uapis.cn 失败 → 中国天气网 7 日页 hour3data 推导逐日高低温 */
+  scenario = 'wcn-7d';
+  const wres2 = await w.loadDayWeather(trip, dstr(3), '广州');
+  check('天气中国天气网回退：hour3data 推导高低温', !!wres2 && wres2.source === 'weather-cn' && wres2.hi === 5 && wres2.lo === -2 && wres2.desc === '晴', JSON.stringify(wres2));
+  check('天气中国天气网回退：芯片标注来源 中国天气网', d.getElementById('day-weather').innerHTML.indexOf('来源 中国天气网') > -1);
+
+  /* E2b：当天走 dingzhi 当日接口 */
+  scenario = 'wcn-today';
+  const wres2b = await w.loadDayWeather(trip, dstr(0), '上海');
+  check('天气中国天气网当天：dingzhi 拿到当日高低温', !!wres2b && wres2b.source === 'weather-cn' && wres2b.hi === 2 && wres2b.lo === -5 && wres2b.desc === '阴转多云', JSON.stringify(wres2b));
+
+  /* E2c：45 城代码表完整，同名区县代码正确 */
+  check('天气 45 城代码表完整', Object.keys(w.WX_CITY_CODE).length === 45, 'got ' + Object.keys(w.WX_CITY_CODE).length);
+  check('天气同名区县代码正确（西安/大同）', w.WX_CITY_CODE['西安'] === '101110101' && w.WX_CITY_CODE['大同'] === '101100201' && w.WX_CITY_CODE['北京'] === '101010100' && w.WX_CITY_CODE['广州'] === '101280101');
 
   /* E3：全部天气源失败 → 气候参考兜底，明确标注非实时预报，并给重试按钮 */
   scenario = 'alldown';
-  const wres3 = await w.loadDayWeather(trip, '2026-12-22', '北京');
-  check('天气全部失败：回退气候参考', !!wres3 && wres3.source === 'climate' && wres3.desc === '干冷晴朗', JSON.stringify(wres3));
+  const wres3 = await w.loadDayWeather(trip, dstr(4), '广州');
+  check('天气全部失败：回退气候参考', !!wres3 && wres3.source === 'climate' && wres3.desc === '温暖多雨', JSON.stringify(wres3));
   check('天气气候兜底：标注气候参考非实时预报', d.getElementById('day-weather').innerHTML.indexOf('气候参考，非实时预报') > -1);
   check('天气气候兜底：有重试按钮', !!d.getElementById('day-weather').querySelector('.wx-retry'));
 
   /* E4：全部失败且无气候数据 → 天气暂不可用 + 重试；点重试不报错 */
-  const wres4 = await w.loadDayWeather(trip, '2026-12-22', '火星');
+  const wres4 = await w.loadDayWeather(trip, dstr(4), '火星');
   check('天气无数据：返回 null', wres4 === null);
   check('天气无数据：显示天气暂不可用', d.getElementById('day-weather').innerHTML.indexOf('天气暂不可用') > -1);
   const retryBtn = d.getElementById('day-weather').querySelector('.wx-retry');
@@ -566,15 +585,15 @@ const asyncDone3 = (async () => {
   if (retryBtn) { click(w, retryBtn); await sleep(100); }
   check('天气点重试后仍显示暂不可用且不报错', d.getElementById('day-weather').innerHTML.indexOf('天气暂不可用') > -1);
 
-  /* E5：规划页天气可见（Open-Meteo 真实预报） */
-  scenario = 'openmeteo';
+  /* E5：规划页天气可见（uapis.cn 真实预报） */
+  scenario = 'uapis';
   w.openPlanner();
-  setInput(w, d.getElementById('pl-start'), '2026-12-24', 'change');
+  setInput(w, d.getElementById('pl-start'), dstr(1), 'change');
   setInput(w, d.getElementById('pl-city-search'), '北京');
   const chipBj = d.querySelector('[data-chip="北京"]');
   if (chipBj) click(w, chipBj);
   await sleep(100);
-  check('规划页天气可见：显示北京真实预报', d.getElementById('pl-weather').style.display !== 'none' && d.getElementById('pl-weather').innerHTML.indexOf('来源 Open-Meteo') > -1, d.getElementById('pl-weather').innerHTML);
+  check('规划页天气可见：显示北京真实预报', d.getElementById('pl-weather').style.display !== 'none' && d.getElementById('pl-weather').innerHTML.indexOf('来源 uapis.cn') > -1, d.getElementById('pl-weather').innerHTML);
   check('天气实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 })();
 
