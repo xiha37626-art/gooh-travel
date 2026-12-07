@@ -37,6 +37,21 @@
         还没有旅行计划<br>点右上角 ＋ 创建你的第一趟旅行
       </div>
       <button class="btn block" id="btn-new-trip-2">＋ 新建旅行</button>
+
+      <!-- 设置：高德 Key（只存本机，不进代码与仓库） -->
+      <div class="step-card settings-card" id="settings-card">
+        <div class="step-title">⚙️ 设置</div>
+        <div class="field">
+          <label>高德 Key（联网搜索景点用）</label>
+          <input id="amap-key-input" type="password" placeholder="粘贴高德 Web 服务 Key" autocomplete="off" maxlength="64">
+          <p class="hint" id="amap-key-status">未填写</p>
+          <p class="hint">Key 只保存在本机，不会上传。获取方式：高德开放平台控制台 → 应用管理 → 添加 Key（服务平台选“Web 服务”）。换手机或清除数据后需重新填写。</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn small" id="btn-amap-key-save" type="button">保存</button>
+          <button class="btn ghost small" id="btn-amap-key-clear" type="button">清除</button>
+        </div>
+      </div>
     </section>
 
     <!-- 想去清单 -->
@@ -96,7 +111,7 @@
           <input id="pl-city-search" placeholder="🔍 搜索城市：汉字 / 拼音 / 首字母，如 北京 / beijing / bj / 乌镇" maxlength="20">
         </div>
         <div class="city-chips" id="pl-city-chips"></div>
-        <!-- v1.3.5：联网搜景点（高德 place/text，需在 www/config.js 填 Key；未配 Key / 无网络时回落内置景点） -->
+        <!-- v1.3.5：联网搜景点（高德 place/text，Key 由用户在首页设置里填写、只存本机；未填 Key / 无网络时回落内置景点） -->
         <div class="field">
           <input id="pl-spot-search" placeholder="🔍 联网搜景点：输入关键词，如 故宫 / 博物馆 / 火锅" maxlength="30">
         </div>

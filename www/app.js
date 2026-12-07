@@ -2106,6 +2106,14 @@ function bind() {
 
   $('btn-new-trip').addEventListener('click', openNewTrip);
   $('btn-new-trip-2').addEventListener('click', openNewTrip);
+  /* v1.3.5 补丁：高德 Key 由用户在设置页填写、只存本机 */
+  $('btn-amap-key-save').addEventListener('click', saveAmapKeyFromSettings);
+  $('btn-amap-key-clear').addEventListener('click', function () {
+    clearStoredAmapKey();
+    renderAmapKeySettings();
+    toast('高德 Key 已清除，联网搜索将回落到内置景点');
+  });
+  renderAmapKeySettings();
   $('nav-trips').addEventListener('click', function () { state.tripId = null; showView('view-trips'); renderTrips(); });
   $('nav-new').addEventListener('click', openNewTrip);
 
@@ -2640,17 +2648,62 @@ function wireSpotReviews(city, spot) {
 }
 
 /* ---------- v1.3.5：高德联网现搜景点（restapi.amap.com/v3/place/text，CORS 允许直接调） ----------
-   Key 只从 www/config.js 的 APP_CONFIG.AMAP_WEB_KEY 读，占位符或未填时不发起请求，
-   界面提示“未配置 Key”并回落到内置景点。搜索结果只渲染、不写入任何内置数据文件。 */
+   Key 只从本机读，绝不写进代码与仓库：优先读用户在设置页填写后存入
+   localStorage 的 Key；其次读 www/config.js 的 APP_CONFIG.AMAP_WEB_KEY
+   （后备空值，仅兼容旧版本手工填入的情况）。无 Key 时不发起请求，
+   界面提示去设置页填写并回落到内置景点。搜索结果只渲染、不写入任何内置数据文件。 */
 var AMAP_PLACE_TEXT_URL = 'https://restapi.amap.com/v3/place/text';
 var AMAP_SEARCH_OFFSET = 25; /* 每页 25 条 */
+var AMAP_KEY_LS_KEY = 'gooh-travel-amap-key';
+function getStoredAmapKey() {
+  try { return (localStorage.getItem(AMAP_KEY_LS_KEY) || '').trim(); } catch (e) { return ''; }
+}
+function setStoredAmapKey(k) {
+  try { localStorage.setItem(AMAP_KEY_LS_KEY, k); } catch (e) {}
+}
+function clearStoredAmapKey() {
+  try { localStorage.removeItem(AMAP_KEY_LS_KEY); } catch (e) {}
+}
+/* 掩码显示：只露首尾各 4 位，中间省略，完整 Key 永不回显 */
+function maskAmapKey(k) {
+  k = String(k || '');
+  if (k.length <= 8) return k.slice(0, 2) + '…' + k.slice(-2);
+  return k.slice(0, 4) + '…' + k.slice(-4);
+}
 function amapWebKey() {
   try {
+    var stored = getStoredAmapKey();
+    if (stored) return stored;
     var c = (typeof APP_CONFIG !== 'undefined' && APP_CONFIG) || null;
-    var k = c ? (c.AMAP_WEB_KEY || '') : '';
+    var k = c ? String(c.AMAP_WEB_KEY || '').trim() : '';
     if (!k || k === 'PASTE_YOUR_AMAP_WEB_KEY_HERE') return '';
     return k;
   } catch (e) { return ''; }
+}
+/* 设置页：刷新 Key 状态行（已填显示掩码，未填显示“未填写”）；保存后清空输入框，不留明文 */
+function renderAmapKeySettings() {
+  var status = $('amap-key-status'), input = $('amap-key-input');
+  if (!status) return;
+  var k = getStoredAmapKey();
+  status.textContent = k ? ('已填写（' + maskAmapKey(k) + '），联网搜索可用') : '未填写';
+  if (input && k) input.value = '';
+}
+function saveAmapKeyFromSettings() {
+  var input = $('amap-key-input');
+  var k = input ? (input.value || '').trim() : '';
+  if (!k) { toast('请先粘贴高德 Web 服务 Key'); return; }
+  setStoredAmapKey(k);
+  renderAmapKeySettings();
+  toast('高德 Key 已保存到本机');
+}
+function gotoAmapKeySettings() {
+  showView('view-trips');
+  renderTrips();
+  renderAmapKeySettings();
+  var card = $('settings-card');
+  if (card) { try { window.scrollTo(0, card.offsetTop || 0); } catch (e) {} }
+  var input = $('amap-key-input');
+  if (input) { try { input.focus(); } catch (e) {} }
 }
 function fetchJsonRetry(url, ms, retries) {
   return fetchJsonTimeout(url, ms).catch(function (e) {
@@ -2738,8 +2791,10 @@ function runSpotSearch(page) {
   }
   if (!amapWebKey()) {
     spotSearchState.loading = false;
-    box.innerHTML = '<p class="hint">⚠️ 未配置高德 Key：请负责人在 www/config.js 里填入高德开放平台 Web 服务 Key 后再联网搜索。下面是内置景点匹配结果。</p>';
+    box.innerHTML = '<p class="hint">⚠️ 未填写高德 Key，内置景点仍可正常使用，去设置页填写后可联网搜索。</p><div class="btn-row"><button class="btn ghost small" id="btn-goto-amap-settings" type="button">去设置页填写 Key</button></div>';
     renderLocalSpotFallback(q, city, box);
+    var goBtn = $('btn-goto-amap-settings');
+    if (goBtn) goBtn.addEventListener('click', gotoAmapKeySettings);
     return;
   }
   amapSearchSpots(q, city, pg).then(function (res) {

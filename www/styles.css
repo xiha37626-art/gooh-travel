@@ -707,3 +707,8 @@ body.sheet-locked #app { overflow: hidden; }
 .review-stars button.on { color: #f59e0b; }
 #review-text { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; font-family: inherit; resize: vertical; }
 #review-text:focus { outline: none; border-color: var(--brand); }
+
+/* v1.3.5 补丁：首页设置卡（高德 Key 只存本机） */
+.settings-card { margin-top: 16px; }
+.settings-card .field input { font-family: ui-monospace, monospace; }
+#amap-key-status { font-weight: 600; color: var(--ink-2); }

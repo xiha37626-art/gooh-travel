@@ -1,7 +1,9 @@
 /* v1.3.0 jsdom 冒烟测试：建行程 / 单城市生成 / 多城市生成 / 选景点 / 记账 / 行李 /
    搜索县城 / 未知地名建行程 / v1.2.1 旧数据迁移 / v1.3.2 系统返回键状态机。
    v1.3.5 新增：高德评分三处展示（详情弹层 / 地图卡片 / 景点列表）、我的点评 CRUD、
-   高德联网现搜（未配 Key / 成功 / 分页 / 失败回落内置）。
+   高德联网现搜（未填 Key / 成功 / 分页 / 失败回落内置）。
+   v1.3.5 补丁：高德 Key 改由用户在首页设置填写、只存本机 localStorage，
+   未填 Key 不发请求，设置页掩码显示、可保存可清除。
    要求：全部通过，零 console 错误。
    用法：node tests/smoke.js */
 'use strict';
@@ -1087,10 +1089,52 @@ const asyncDone7 = (async () => {
   if (chipBj2) click(w, chipBj2);
   await sleep(100);
   check('联网搜：范围下拉含已选城市北京', d.getElementById('pl-spot-city').innerHTML.indexOf('北京') > -1);
+  /* v1.3.5 补丁：未填 Key 时不发高德请求（计数 fetch 桩的 restapi 调用） */
+  let amapCallCount = 0;
+  const origFetch = w.fetch;
+  w.fetch = function (url) { if (String(url).indexOf('restapi.amap.com') > -1) amapCallCount++; return origFetch(url); };
   setInput(w, d.getElementById('pl-spot-search'), '故宫');
   await sleep(650);
-  check('联网搜：未配 Key 提示“未配置高德 Key”', d.getElementById('pl-spot-results').innerHTML.indexOf('未配置高德 Key') > -1);
-  check('联网搜：未配 Key 回落到内置景点（含故宫）', d.getElementById('pl-spot-results').innerHTML.indexOf('故宫') > -1);
+  check('联网搜：未填 Key 提示去设置页填写', d.getElementById('pl-spot-results').innerHTML.indexOf('未填写高德 Key') > -1 && d.getElementById('pl-spot-results').innerHTML.indexOf('去设置页填写后可联网搜索') > -1);
+  check('联网搜：未填 Key 时不发起高德请求', amapCallCount === 0, 'calls=' + amapCallCount);
+  check('联网搜：未填 Key 回落到内置景点（含故宫）', d.getElementById('pl-spot-results').innerHTML.indexOf('故宫') > -1);
+  check('联网搜：未填 Key 提示里有去设置按钮', !!d.getElementById('btn-goto-amap-settings'));
+  click(w, d.getElementById('btn-goto-amap-settings'));
+  await sleep(50);
+  check('联网搜：点“去设置”回到首页设置卡', d.getElementById('view-trips').classList.contains('active') && !!d.getElementById('settings-card'));
+
+  /* ---- v1.3.5 补丁：高德 Key 在设置页填写、只存本机 ---- */
+  const tripsBeforeKey = w.store.trips.length;
+  check('设置：首页有高德 Key 设置卡', !!d.getElementById('settings-card') && !!d.getElementById('amap-key-input') && !!d.getElementById('btn-amap-key-save') && !!d.getElementById('btn-amap-key-clear'));
+  check('设置：未填 Key 时状态显示“未填写”', d.getElementById('amap-key-status').textContent.indexOf('未填写') > -1);
+  check('设置：未填 Key 时 amapWebKey() 为空', w.amapWebKey() === '');
+  check('设置：掩码只露首尾、不回显完整 Key', w.maskAmapKey('FAKE-KEY-1234-ABCD') === 'FAKE…ABCD' && w.maskAmapKey('FAKE-KEY-1234-ABCD').indexOf('1234') === -1);
+  setInput(w, d.getElementById('amap-key-input'), '');
+  click(w, d.getElementById('btn-amap-key-save'));
+  check('设置：空值保存不写入', w.amapWebKey() === '' && w.localStorage.getItem('gooh-travel-amap-key') === null);
+  setInput(w, d.getElementById('amap-key-input'), 'FAKE-KEY-1234-ABCD');
+  click(w, d.getElementById('btn-amap-key-save'));
+  check('设置：保存后状态显示掩码、不露完整 Key', d.getElementById('amap-key-status').textContent.indexOf('FAKE…ABCD') > -1 && d.getElementById('amap-key-status').textContent.indexOf('FAKE-KEY-1234-ABCD') === -1);
+  check('设置：保存后输入框已清空、不留明文', d.getElementById('amap-key-input').value === '');
+  check('设置：保存后 amapWebKey() 返回所填 Key', w.amapWebKey() === 'FAKE-KEY-1234-ABCD');
+  check('设置：Key 只存独立 localStorage 项', w.localStorage.getItem('gooh-travel-amap-key') === 'FAKE-KEY-1234-ABCD');
+  w.openPlanner();
+  await sleep(50);
+  w.spotSearchState.lastReqAt = 0;
+  setInput(w, d.getElementById('pl-spot-search'), '故宫');
+  await sleep(750);
+  check('设置：填 Key 后搜索走联网（高德结果出现）', d.getElementById('pl-spot-results').innerHTML.indexOf('测试景点A') > -1 && amapCallCount > 0, 'calls=' + amapCallCount);
+  click(w, d.getElementById('nav-trips'));
+  await sleep(50);
+  click(w, d.getElementById('btn-amap-key-clear'));
+  check('设置：清除后状态回到“未填写”', d.getElementById('amap-key-status').textContent.indexOf('未填写') > -1);
+  check('设置：清除后 amapWebKey() 为空、localStorage 已删', w.amapWebKey() === '' && w.localStorage.getItem('gooh-travel-amap-key') === null);
+  w.openPlanner();
+  await sleep(50);
+  setInput(w, d.getElementById('pl-spot-search'), '故宫');
+  await sleep(650);
+  check('设置：清除后搜索恢复未填提示文案', d.getElementById('pl-spot-results').innerHTML.indexOf('未填写高德 Key') > -1);
+  check('设置：Key 存取不影响旧行程数据', w.store.trips.length === tripsBeforeKey && JSON.parse(w.localStorage.getItem('gooh-travel-v1')).trips.length === tripsBeforeKey, 'trips=' + w.store.trips.length);
   w.APP_CONFIG = { AMAP_WEB_KEY: 'TEST_KEY' };
   w.spotSearchState.lastReqAt = 0;
   setInput(w, d.getElementById('pl-spot-search'), '故宫');
