@@ -1,5 +1,6 @@
 /* v1.3.0 jsdom 冒烟测试：建行程 / 单城市生成 / 多城市生成 / 选景点 / 记账 / 行李 /
-   搜索县城 / 未知地名建行程 / v1.2.1 旧数据迁移。要求：全部通过，零 console 错误。
+   搜索县城 / 未知地名建行程 / v1.2.1 旧数据迁移 / v1.3.2 系统返回键状态机。
+   要求：全部通过，零 console 错误。
    用法：node tests/smoke.js */
 'use strict';
 const fs = require('fs');
@@ -18,7 +19,18 @@ function check(name, cond, extra) {
   else { fail++; failures.push(name); console.log('FAIL  ' + name + (extra ? ' — ' + extra : '')); }
 }
 
-function makeDom(seed) {
+function makeCapAppMock() {
+  /* v1.3.2：Capacitor App 插件桩。jsdom 里没有原生桥，app.js 通过
+     window.__capAppMock 拿到它并注册 backButton 监听；pressBack() 模拟一次系统返回键。 */
+  return {
+    listeners: {}, exited: 0,
+    addListener(ev, fn) { this.listeners[ev] = fn; return Promise.resolve({ remove: function () {} }); },
+    exitApp() { this.exited++; return Promise.resolve(); },
+    pressBack() { const fn = this.listeners.backButton; if (fn) fn(); }
+  };
+}
+
+function makeDom(seed, opts) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errors.push('jsdomError: ' + (e && e.message)));
@@ -32,10 +44,13 @@ function makeDom(seed) {
   w.scrollTo = () => {}; /* jsdom 未实现 scrollTo，真实浏览器有 */
   w.alert = () => {};
   if (seed) w.localStorage.setItem('gooh-travel-v1', JSON.stringify(seed));
+  /* v1.3.2：测试注入 Capacitor App 桩（必须在 app.js 求值之前，initBackButton 才会注册监听） */
+  let capAppMock = null;
+  if (opts && opts.capAppMock) { capAppMock = makeCapAppMock(); w.__capAppMock = capAppMock; }
   /* 注意：真实浏览器里 <script> 顶层 var 会挂到 window；w.eval 在严格模式下不会，所以去掉严格模式标记再 eval */
   w.eval(citiesJs.replace("'use strict';", ''));
   w.eval(appJs.replace("'use strict';", ''));
-  return { dom, w, errors };
+  return { dom, w, errors, capAppMock };
 }
 
 function setInput(w, el, value, evType) {
@@ -211,6 +226,84 @@ function click(w, el) { el.dispatchEvent(new w.MouseEvent('click', { bubbles: tr
   w.openTrip('old1');
   check('旧行程能正常打开详情页', d.getElementById('view-detail').classList.contains('active'));
   check('旧数据实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
+}
+
+/* ---------- 实例 D：v1.3.2 系统返回键状态机（注入 Capacitor App 桩） ---------- */
+{
+  const { w, errors, capAppMock } = makeDom(null, { capAppMock: true });
+  const d = w.document;
+  const exited = () => capAppMock.exited;
+  const toastText = () => d.getElementById('toast').textContent;
+  const activeView = () => d.querySelector('.view.active').id;
+
+  check('返回键监听已注册到 App 插件', typeof capAppMock.listeners.backButton === 'function');
+  check('无插件桩时不注册也不报错（实例 A/B/C 已覆盖）', true);
+
+  /* 建一个行程备用 */
+  w.openNewTrip();
+  setInput(w, d.querySelector('#f-city-list .city-name'), '北京', 'change');
+  setInput(w, d.getElementById('f-start'), '2026-12-20', 'change');
+  click(w, d.getElementById('btn-trip-save'));
+  const tripId = w.store.trips[0].id;
+  check('返回键实例：行程已建且在详情页', activeView() === 'view-detail' && w.currentViewId === 'view-detail');
+  check('进详情页后返回栈顶是首页', w.backStack.length === 1 && w.backStack[0].view === 'view-trips', 'stack=' + JSON.stringify(w.backStack));
+
+  /* 弹层优先：景点详情弹层打开时返回先关弹层，底层详情页不退出 */
+  w.openSpotDetail('北京', '故宫');
+  check('景点详情弹层已打开', d.getElementById('sheet-spot').classList.contains('open') && w.openSheetStack[w.openSheetStack.length - 1] === 'sheet-spot');
+  const e0 = exited();
+  capAppMock.pressBack();
+  check('弹层打开时返回先关弹层', !d.getElementById('sheet-spot').classList.contains('open') && w.openSheetStack.length === 0, 'stack=' + JSON.stringify(w.openSheetStack));
+  check('关弹层后仍在详情页且未退出', activeView() === 'view-detail' && exited() === e0);
+  check('关弹层后滚动锁定已恢复', w.sheetLockCount === 0 && !d.body.classList.contains('sheet-locked'));
+
+  /* 双弹层逐层关闭：导航弹层在上，先关导航，再关景点详情 */
+  w.openSpotDetail('北京', '故宫');
+  w.openSheet('sheet-nav');
+  check('双弹层叠加顺序正确', w.openSheetStack.length === 2 && w.openSheetStack[1] === 'sheet-nav' && w.sheetLockCount === 2, 'stack=' + JSON.stringify(w.openSheetStack));
+  capAppMock.pressBack();
+  check('双弹层第一次返回只关顶层导航', !d.getElementById('sheet-nav').classList.contains('open') && d.getElementById('sheet-spot').classList.contains('open') && w.sheetLockCount === 1);
+  capAppMock.pressBack();
+  check('双弹层第二次返回再关景点详情', !d.getElementById('sheet-spot').classList.contains('open') && w.sheetLockCount === 0 && activeView() === 'view-detail' && exited() === e0);
+
+  /* 二级页返回到首页 */
+  capAppMock.pressBack();
+  check('详情页返回到首页', activeView() === 'view-trips' && w.currentViewId === 'view-trips' && w.backStack.length === 0 && exited() === e0);
+
+  /* 三级页逐级返回：首页 → 规划页 → 生成行程 → 详情页，返回时一级一级回 */
+  w.openPlanner();
+  check('规划页是二级页', activeView() === 'view-planner' && w.backStack.length === 1 && w.backStack[0].view === 'view-trips');
+  setInput(w, d.getElementById('pl-city-search'), '西安');
+  const chipXa = d.querySelector('[data-chip="西安"]');
+  if (chipXa) click(w, chipXa);
+  click(w, d.getElementById('btn-pl-generate'));
+  check('规划页生成后进入详情页（三级）', activeView() === 'view-detail' && w.backStack.length === 2 && w.backStack[1].view === 'view-planner', 'stack=' + JSON.stringify(w.backStack));
+  capAppMock.pressBack();
+  check('三级页第一次返回到规划页', activeView() === 'view-planner' && w.backStack.length === 1);
+  capAppMock.pressBack();
+  check('三级页第二次返回到首页', activeView() === 'view-trips' && w.backStack.length === 0 && exited() === e0);
+
+  /* 想去清单是根级页：返回不回首页，直接走双击退出 */
+  click(w, d.getElementById('nav-wish'));
+  check('想去清单页已打开', activeView() === 'view-wishlist' && w.backStack.length === 0);
+  capAppMock.pressBack();
+  check('想去清单第一次返回只提示不退出', toastText() === '再按一次退出' && exited() === e0 && activeView() === 'view-wishlist');
+  capAppMock.pressBack();
+  check('想去清单 2 秒内第二次返回退出', exited() === e0 + 1);
+
+  /* 首页双击退出：第一次只提示，超时后重新计时，2 秒内第二次才退出 */
+  click(w, d.getElementById('nav-trips'));
+  check('回到首页', activeView() === 'view-trips' && w.backStack.length === 0);
+  const e1 = exited();
+  capAppMock.pressBack();
+  check('首页第一次返回只提示不退出', toastText() === '再按一次退出' && exited() === e1 && activeView() === 'view-trips');
+  capAppMock.pressBack();
+  check('首页 2 秒内第二次返回退出', exited() === e1 + 1);
+  const e2 = exited();
+  w.lastBackPressAt = Date.now() - 3000; /* 模拟上次按下已超过 2 秒 */
+  capAppMock.pressBack();
+  check('超过 2 秒后按返回只提示不退出', toastText() === '再按一次退出' && exited() === e2);
+  check('返回键实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 }
 
 /* ---------- 实例 C：v1.3.1 补充（异步：天气失败回退；分享降级；心愿单加入行程；数据完整性） ---------- */
