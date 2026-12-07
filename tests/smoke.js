@@ -237,14 +237,81 @@ const asyncDone = (async () => {
   check('心愿单加入行程', w.getTrip(tripId).stops.length === before + 1 && w.getTrip(tripId).stops.some(s => s.place === '故宫'));
   check('心愿单加入行程后持久化', JSON.parse(w.localStorage.getItem('gooh-travel-v1')).trips[0].stops.some(s => s.place === '故宫'));
   /* 数据完整性（数据同事成果） */
-  check('SPOT_DETAIL 106 条且无“以现场为准”', Object.keys(w.SPOT_DETAIL).length === 106 && !JSON.stringify(w.SPOT_DETAIL).includes('以现场为准'));
+  check('SPOT_DETAIL ≥300 条且“以现场为准”≤10 条', Object.keys(w.SPOT_DETAIL).length >= 300 && (JSON.stringify(w.SPOT_DETAIL).match(/以现场为准/g) || []).length <= 10, 'count=' + Object.keys(w.SPOT_DETAIL).length);
+  check('SPOT_DETAIL 覆盖全部 45 城在库景点', w.POPULAR_CITIES.every(function (c) { return (w.CITY_DB[c].spots || []).every(function (s) { return !!w.SPOT_DETAIL[s[0]]; }); }));
   check('HOTELS/CLIMATE 各 45 城', Object.keys(w.HOTELS).length === 45 && Object.keys(w.CLIMATE).length === 45);
   check('补充实例零 console 错误（除 jsdom 无 canvas 的已知提示）',
     errors.filter(e => e.indexOf('getContext') === -1 && e.indexOf('canvas') === -1).length === 0,
     errors.slice(0, 3).join(' | '));
 })();
 
-asyncDone.then(() => {
+/* ---------- 实例 D：v1.3.2 景点联网查询（mock fetch；独立 localStorage key） ---------- */
+const asyncDone2 = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+  let fetchCalls = 0;
+  function okJson(obj) { return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(obj); } }); }
+  function mockFetchOk(url) {
+    fetchCalls++;
+    if (String(url).indexOf('nominatim') > -1) return okJson([{ display_name: '什刹海, 西城区, 北京市, 中国', type: 'water', lat: '39.94', lon: '116.39' }]);
+    if (String(url).indexOf('wikipedia') > -1) return okJson({ type: 'standard', title: '什刹海', extract: '什刹海是北京市西城区的一个湖泊，周围有许多胡同和酒吧。' });
+    return Promise.reject(new Error('unexpected url ' + url));
+  }
+  w.fetch = mockFetchOk;
+  /* 本地有详情的新增景点同步展示 */
+  w.openSpotDetail('北京', '南锣鼓巷');
+  check('新增本地详情同步展示（南锣鼓巷）', d.getElementById('spot-detail-body').innerHTML.includes('避坑提醒'));
+  w.closeSheet('sheet-spot');
+  /* 本地无详情：先显示查询中，再出联网结果 */
+  const p1 = w.openSpotDetail('北京', '什刹海');
+  check('无本地详情先显示“正在联网查询…”', d.getElementById('spot-detail-body').innerHTML.includes('正在联网查询'));
+  await p1;
+  const body1 = d.getElementById('spot-detail-body').innerHTML;
+  check('联网查询展示维基简介', body1.includes('什刹海是北京市西城区的一个湖泊'));
+  check('联网查询标注来源', body1.includes('来源：维基百科 / OpenStreetMap'));
+  check('联网查询展示 Nominatim 地址', body1.includes('西城区'));
+  check('联网查询票价/开放时间写未查询到不编造', body1.includes('未查询到'));
+  check('联网查询调了两个源', fetchCalls === 2, 'calls=' + fetchCalls);
+  const cacheRaw = w.localStorage.getItem('gooh-travel-spot-online-v1');
+  check('联网结果缓存到独立 key', !!cacheRaw && cacheRaw.indexOf('北京|什刹海') > -1);
+  check('行程数据 key 未被查询缓存污染', (w.localStorage.getItem('gooh-travel-v1') || '').indexOf('什刹海') === -1);
+  /* 缓存命中不再请求 */
+  fetchCalls = 0;
+  w.openSpotDetail('北京', '什刹海');
+  check('缓存命中不再发请求', fetchCalls === 0, 'calls=' + fetchCalls);
+  check('缓存命中直接展示简介', d.getElementById('spot-detail-body').innerHTML.includes('什刹海是北京市西城区的一个湖泊'));
+  w.closeSheet('sheet-spot');
+  /* 维基失败、Nominatim 成功：部分成功仍展示 */
+  w.fetch = function (url) {
+    fetchCalls++;
+    if (String(url).indexOf('nominatim') > -1) return okJson([{ display_name: '前海, 西城区, 北京市, 中国', type: 'water', lat: '39.94', lon: '116.38' }]);
+    return Promise.resolve({ ok: false, status: 404, json: function () { return Promise.resolve({}); } });
+  };
+  fetchCalls = 0;
+  await w.openSpotDetail('北京', '前海');
+  const body2 = d.getElementById('spot-detail-body').innerHTML;
+  check('单源成功仍展示（仅 OpenStreetMap）', body2.includes('来源：OpenStreetMap') && body2.includes('前海, 西城区'));
+  check('单源成功时简介写未查询到', body2.includes('未查询到简介'));
+  w.closeSheet('sheet-spot');
+  /* 全部源失败：显示重试入口，绝不空白 */
+  w.fetch = function () { fetchCalls++; return Promise.reject(new Error('offline')); };
+  fetchCalls = 0;
+  await w.openSpotDetail('北京', '后海');
+  const body3 = d.getElementById('spot-detail-body').innerHTML;
+  check('全部失败显示重试入口', body3.includes('暂时查不到') && !!d.getElementById('btn-spot-retry'));
+  check('全部失败仍有导航/收藏按钮', !!d.getElementById('btn-spot-nav') && !!d.getElementById('btn-spot-wish'));
+  check('全部失败时发过请求', fetchCalls === 2, 'calls=' + fetchCalls);
+  /* 点重试：恢复网络后成功展示并缓存 */
+  w.fetch = mockFetchOk;
+  fetchCalls = 0;
+  click(w, d.getElementById('btn-spot-retry'));
+  await new Promise(function (r) { setTimeout(r, 50); });
+  check('点重试后成功展示', d.getElementById('spot-detail-body').innerHTML.includes('什刹海是北京市西城区的一个湖泊'));
+  check('重试成功后写入缓存', (w.localStorage.getItem('gooh-travel-spot-online-v1') || '').indexOf('北京|后海') > -1);
+  check('联网查询实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
+})();
+
+Promise.all([asyncDone, asyncDone2]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });

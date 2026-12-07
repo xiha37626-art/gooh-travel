@@ -574,7 +574,9 @@ const CITY_EXTRA = {
 };
 
 /* ---------- 地点详情：开放时间 / 门票参考 / 预约须知 / 避坑 / 最佳时间 ---------- */
-/* 门票、开放时间、房价均为参考价，非实时票价；以下 open/ticket 已按 2026-12-07 公开信息逐条核验，临行前请以现场为准。 */
+/* 门票、开放时间、房价均为参考价，非实时票价；以下 open/ticket 已按 2026-12-07 公开信息逐条核验，临行前请以现场为准。
+   v1.3.2：SPOT_DETAIL 另有 270 条见 tools/spot-detail-2.js（45 城在库景点全部补齐 + 10 个热门县城/景区），
+   生成时合并；其中 7 条票价实在查不到，写“以现场为准”，其余均有参考价。 */
 const SPOT_DETAIL = {
   '故宫': { open: '8:30-17:00（16:00停止入园，周一闭馆）', ticket: '参考：旺季60元，淡季40元', book: '需提前7天在官网/小程序实名预约，现场不售票', pitfall: '周一闭馆；午门排队长，建议从东华门进；馆内无餐饮，可自带水', best: '上午9点前入园，人少光线好；秋天银杏季最美', photo: '午门城楼前拍金色琉璃瓦，或角楼护城河边拍倒影', guide: '沿中轴线一路向北约3小时：午门—太和殿—乾清宫—御花园—神武门，出北门登景山看全景；提前7天约票，周一闭馆。' },
   '天安门广场': { open: '全天开放，升旗时间随日出变化', ticket: '免费', book: '升旗需提前预约；广场安检严格，带身份证', pitfall: '升旗人多，需提前1小时到；广场不许带打火机等', best: '清晨看升旗；夜晚华灯初上', photo: '天安门城楼正面与人民英雄纪念碑同框', guide: '清晨看升旗要提前1小时到场安检；白天逛故宫、国家博物馆可顺路安排，记得带身份证。' },
@@ -784,6 +786,11 @@ const CLIMATE = {
 
 /* ---------- 生成 ---------- */
 const RICH30 = require('./rich30.js');
+/* v1.3.2 景点详情扩充：与 SPOT_DETAIL 合并，重名即报错（防止静默覆盖）。 */
+const SPOT_DETAIL_EXTRA = require('./spot-detail-2.js');
+const _overlap = Object.keys(SPOT_DETAIL_EXTRA).filter(k => SPOT_DETAIL[k]);
+if (_overlap.length) throw new Error('spot-detail-2.js 与 SPOT_DETAIL 重名：' + _overlap.join(','));
+const SPOT_DETAIL_ALL = Object.assign({}, SPOT_DETAIL, SPOT_DETAIL_EXTRA);
 const NEW_CITIES = {};
 Object.keys(RICH30).forEach(n => { NEW_CITIES[n] = RICH30[n]; });
 Object.keys(NEW_RICH).forEach(n => { NEW_CITIES[n] = NEW_RICH[n]; });
@@ -840,7 +847,7 @@ const out = '/* 旅行行程规划 — 城市库（自动生成，勿手改；�
   'var CITY_DB = ' + JSON.stringify(CITY_DB, null, 1) + ';\n\n' +
   'var CITY_INDEX = ' + JSON.stringify(CITY_INDEX) + ';\n\n' +
   'var CITY_EXTRA = ' + JSON.stringify(CITY_EXTRA, null, 1) + ';\n\n' +
-  'var SPOT_DETAIL = ' + JSON.stringify(SPOT_DETAIL, null, 1) + ';\n\n' +
+  'var SPOT_DETAIL = ' + JSON.stringify(SPOT_DETAIL_ALL, null, 1) + ';\n\n' +
   'var HOTELS = ' + JSON.stringify(HOTELS, null, 1) + ';\n\n' +
   'var CLIMATE = ' + JSON.stringify(CLIMATE, null, 1) + ';\n\n' +
   'var POPULAR_CITIES = ' + JSON.stringify(POPULAR_CITIES) + ';\n\n' +
@@ -899,5 +906,5 @@ fs.writeFileSync(path.join(__dirname, '..', 'www', 'cities.js'), out);
 console.log('CITY_DB total:', Object.keys(CITY_DB).length);
 console.log('rich:', Object.keys(NEW_CITIES).length, 'prefectures:', PREFECTURES.length, 'counties input:', COUNTIES.length);
 console.log('CITY_INDEX:', CITY_INDEX.length);
-console.log('EXTRA cities:', Object.keys(CITY_EXTRA).length, 'SPOT_DETAIL:', Object.keys(SPOT_DETAIL).length, 'HOTELS:', Object.keys(HOTELS).length, 'CLIMATE:', Object.keys(CLIMATE).length);
+console.log('EXTRA cities:', Object.keys(CITY_EXTRA).length, 'SPOT_DETAIL:', Object.keys(SPOT_DETAIL_ALL).length, '(base:', Object.keys(SPOT_DETAIL).length, '+ extra:', Object.keys(SPOT_DETAIL_EXTRA).length + ')', 'HOTELS:', Object.keys(HOTELS).length, 'CLIMATE:', Object.keys(CLIMATE).length);
 console.log('sample pinyin 重庆:', toPinyin('重庆'), '| 厦门:', toPinyin('厦门'), '| 长春:', toPinyin('长春'));
