@@ -228,18 +228,139 @@ function spotPhotoHtml(name, city, cat, size) {
   ensureSpotData();
   var ph = spotPhotoLookup(name, city);
   var cls = 'spot-thumb' + (size === 'lg' ? ' lg' : '');
+  var wikiUrls = ph ? (ph.urls && ph.urls.length ? ph.urls : [ph.url]).filter(function (u) { return !!u; }) : [];
+  /* v1.3.6 联网现取：本会话已取到高德实拍 → 直接用，Wikimedia 图退为后备；
+     否则先按原有链渲染（Wikimedia 或占位），后台现取，取到后原地升级（见 requestLiveSpotPhoto） */
+  var live = livePhotoCache[livePhotoKey(name, city)];
+  if (live && live.urls && live.urls.length) {
+    return spotThumbHtml(name, city, cat, size, live.urls.concat(wikiUrls).slice(0, 4), '图：高德实拍', true);
+  }
+  requestLiveSpotPhoto(name, city);
   if (ph) {
-    var urls = (ph.urls && ph.urls.length ? ph.urls : [ph.url]).filter(function (u) { return !!u; });
+    var urls = wikiUrls;
     var credit;
     if (ph.source === '高德') {
       credit = '图：高德实拍' + (ph.poi_name && ph.poi_name !== name ? '（' + esc(ph.poi_name) + '）' : '');
     } else {
       credit = '图：' + esc(ph.author || '佚名') + ' / Wikimedia Commons' + (ph.note ? '（' + esc(ph.note) + '）' : '');
     }
-    return '<div class="' + cls + '">' + spotImgTag(urls, name, credit) + '</div>';
+    return '<div class="' + cls + '" data-spotname="' + esc(name) + '" data-spotcity="' + esc(city || '') + '" data-spotcat="' + esc(cat || '景点') + '">' + spotImgTag(urls, name, credit) + '</div>';
   }
   var emoji = (cat === '美食') ? '🍜' : (cat === '交通') ? '🚄' : (cat === '住宿') ? '🏨' : '🏞️';
   return '<div class="' + cls + ' ph" data-spotname="' + esc(name) + '" data-spotcity="' + esc(city || '') + '" data-spotcat="' + esc(cat || '景点') + '"><span class="spot-ph-emoji">' + emoji + '</span><span class="spot-ph-text">暂无照片</span></div>';
+}
+/* 高德实拍 thumb：带 data-spotname/city 供原地升级识别，data-live="1" 标记已是实拍、不再重复升级 */
+function spotThumbHtml(name, city, cat, size, urls, credit, live) {
+  var cls = 'spot-thumb' + (size === 'lg' ? ' lg' : '');
+  return '<div class="' + cls + '" data-spotname="' + esc(name) + '" data-spotcity="' + esc(city || '') + '" data-spotcat="' + esc(cat || '景点') + '"' + (live ? ' data-live="1"' : '') + '>' + spotImgTag(urls, name, credit) + '</div>';
+}
+/* ---------- v1.3.6：景点图片联网现取（用户纠正：别批量拉图，联网现取） ----------
+   展示某个景点时按“城市|景点名”调一次 place/text（extensions=all，取 POI photos
+   前 2 张高德实拍 store.is.autonavi.com），成功后把当前页上该景点的占位/Wikimedia
+   图原地换成高德实拍；无 Key / 无网 / 该 POI 无图 / 超时 / 失败一律静默回落，
+   不弹报错、不打断用户。复用现搜同一 Key 与请求链（amapWebKey + place/text，
+   restapi.amap.com 返回 Access-Control-Allow-Origin: *，WebView 内可直接调）。
+   缓存：同一会话内存 Map（成功结果与“该 POI 无图”都缓存；网络错误不缓存，网络
+   恢复后可再试）；并发去重：同一景点同时只发一次请求（inflight Promise 共享）。
+   不下载任何图片文件，不把任何 URL 写进数据文件，data/spot-photos.json 保持 90 张作后备。 */
+var LIVE_PHOTO_TIMEOUT_MS = 8000; /* 单次现取 8 秒超时，与现搜/天气一致 */
+var livePhotoCache = {};    /* "城市|景点名" -> {urls:[...]}；urls 为空表示该 POI 无图（已缓存，不再请求） */
+var livePhotoInflight = {}; /* "城市|景点名" -> Promise；同一景点并发只发一次请求 */
+function livePhotoKey(name, city) { return (city || '') + '|' + (name || ''); }
+/* POI 城市校验（松匹配）：高德 cityname 常带“市”后缀（深圳市/北京市），请求城市多为
+   短名（深圳/北京）；去后缀后相等或互含即算同城，避免别城同名 POI 的照片串用 */
+function livePhotoCityMatch(poiCity, city) {
+  if (!city) return true;
+  if (!poiCity) return false;
+  if (poiCity === city) return true;
+  var c = String(city).replace(/市$/, '');
+  var p = String(poiCity).replace(/市$/, '');
+  return p === c || p.indexOf(c) !== -1 || c.indexOf(p) !== -1;
+}
+/* 取某 POI 的高德实拍（前 2 张）：复用现搜的 parseAmapPois 解析（http 统一升 https），
+   不限 types（选点页也有美食/打卡点），只取 1 条（offset=1），不重试；无 Key 时
+   不发起任何请求；失败返回 null（不缓存）。POI 匹配：先精确同名，再名字互含且有图的，
+   避免把别处同名/近似景点的照片安到当前景点上。 */
+function fetchLiveSpotPhotos(name, city) {
+  var k = livePhotoKey(name, city);
+  if (livePhotoCache[k]) return Promise.resolve(livePhotoCache[k]);
+  if (livePhotoInflight[k]) return livePhotoInflight[k];
+  var key = amapWebKey();
+  if (!key) return Promise.resolve(null);
+  var params = 'key=' + encodeURIComponent(key) +
+    '&keywords=' + encodeURIComponent(name) +
+    '&city=' + encodeURIComponent(city || '') +
+    '&extensions=all&offset=1&page=1&output=json';
+  var p = fetchJsonTimeout(AMAP_PLACE_TEXT_URL + '?' + params, LIVE_PHOTO_TIMEOUT_MS).then(function (j) {
+    var res = { urls: [] };
+    if (j && j.status === '1') {
+      var pois = parseAmapPois(j);
+      /* 先按城市过滤（别城同名 POI 直接排除，宁可无图也不串图），再按名匹配 */
+      var inCity = pois.filter(function (poi) { return livePhotoCityMatch(poi.city, city); });
+      var hit = null;
+      inCity.forEach(function (poi) { if (!hit && poi.name === name) hit = poi; });
+      if (!hit) inCity.forEach(function (poi) { if (!hit && poi.photos && poi.photos.length && (poi.name.indexOf(name) !== -1 || name.indexOf(poi.name) !== -1)) hit = poi; });
+      if (hit && hit.photos) res.urls = hit.photos.slice(0, 2);
+    }
+    livePhotoCache[k] = res;
+    delete livePhotoInflight[k];
+    return res;
+  }).catch(function () {
+    delete livePhotoInflight[k];
+    return null; /* 失败静默回落：不缓存、不弹错，当前页保持 Wikimedia/占位图 */
+  });
+  livePhotoInflight[k] = p;
+  return p;
+}
+/* 展示时触发一次现取（fire-and-forget，不阻塞渲染、不参与列表滚动）：
+   取到图就把当前页上该景点的图原地升级；缓存命中且有图时也直接升级
+   （例如数据到货后重渲染的卡片）。 */
+function requestLiveSpotPhoto(name, city) {
+  if (!name) return;
+  var k = livePhotoKey(name, city);
+  if (livePhotoCache[k]) {
+    if (livePhotoCache[k].urls.length) upgradeSpotPhotoDom(name, city, livePhotoCache[k].urls);
+    return;
+  }
+  fetchLiveSpotPhotos(name, city).then(function (res) {
+    if (res && res.urls && res.urls.length) upgradeSpotPhotoDom(name, city, res.urls);
+  }).catch(function () { /* 静默回落 */ });
+}
+/* 把页面上所有该景点（按名 + 城市匹配，同名景点城市对不上不动）的占位/Wikimedia 图
+   原地换成高德实拍：有 <img> 的把高德图插到链首、原图退为后备（加载失败仍按
+   data-fallbacks 链回落到 Wikimedia 再到占位图，绝不破图）；占位图的整块替换；
+   已是高德实拍（data-live="1"）的不动。 */
+function upgradeSpotPhotoDom(name, city, urls) {
+  if (!urls || !urls.length) return;
+  try {
+    document.querySelectorAll('.spot-thumb[data-spotname]').forEach(function (el) {
+      if (el.getAttribute('data-spotname') !== name) return;
+      var ec = el.getAttribute('data-spotcity') || '';
+      if (city && ec && ec !== city) return;
+      if (el.getAttribute('data-live') === '1') return;
+      var img = el.querySelector('img.spot-photo');
+      if (img) {
+        var chain = urls.slice();
+        var cur = img.getAttribute('src');
+        if (cur && chain.indexOf(cur) === -1) chain.push(cur);
+        try {
+          var fb = JSON.parse(img.getAttribute('data-fallbacks') || '[]');
+          (fb || []).forEach(function (u) { if (u && chain.indexOf(u) === -1) chain.push(u); });
+        } catch (e) { /* 旧链解析失败则丢弃，只保留高德图 + 当前图 */ }
+        chain = chain.slice(0, 4);
+        el.setAttribute('data-live', '1'); /* 标在外层 thumb 上，与跳过检查一致 */
+        img.setAttribute('data-fallbacks', JSON.stringify(chain.slice(1)));
+        var credit = el.querySelector('.spot-credit');
+        if (credit) credit.textContent = '图：高德实拍';
+        if (img.getAttribute('src') !== chain[0]) img.src = chain[0];
+      } else {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = spotThumbHtml(name, city, el.getAttribute('data-spotcat') || '景点', el.classList.contains('lg') ? 'lg' : '', urls, '图：高德实拍', true);
+        var fresh = tmp.firstChild;
+        if (fresh && el.parentNode) el.parentNode.replaceChild(fresh, el);
+      }
+    });
+  } catch (e) { /* 升级失败不影响主流程，保持原图 */ }
 }
 function planOptimalRoute(stops, origin) {
   /* stops: [{id, place, city, lat, lng}]（调用方已过滤掉交通段）；
