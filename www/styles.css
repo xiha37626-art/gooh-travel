@@ -488,6 +488,7 @@ body.sheet-locked #app { overflow: hidden; }
   border-radius: 12px; padding: 10px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 12px;
 }
 .weather-chip .wx-src { color: var(--muted); font-size: 12px; }
+.weather-chip .wx-retry { margin-left: 4px; padding: 2px 10px; min-height: 28px; font-size: 12px; }
 /* 导航 / 收藏小按钮 */
 .nav-mini-btn, .wish-btn {
   flex-shrink: 0; min-height: 44px; min-width: 44px; padding: 8px 10px;

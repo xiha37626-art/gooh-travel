@@ -502,6 +502,14 @@ function renderPlanner() {
       });
     });
   }
+  /* v1.3.2：规划页目的地天气（第一城 + 出发日期，复用同一条多源回退链；有缓存时直接画，不重复请求） */
+  var pw = $('pl-weather');
+  if (pw) {
+    if (planner.cities.length && planner.start) {
+      pw.style.display = '';
+      loadDayWeather(null, planner.start, planner.cities[0].name, 'pl-weather');
+    } else { pw.style.display = 'none'; pw.innerHTML = ''; }
+  }
   /* 城市搜索：汉字 / 拼音 / 拼音首字母 / 模糊匹配；无输入时显示热门城市 */
   var q = ($('pl-city-search').value || '').trim();
   var results = searchCities(q, 24);
@@ -1328,6 +1336,7 @@ function bind() {
   $('btn-pl-sort').addEventListener('click', plannerSort);
   $('btn-pl-generate').addEventListener('click', plannerGenerate);
   $('btn-pl-locate').addEventListener('click', locateMe);
+  $('btn-pl-locate-retry').addEventListener('click', locateMe);
   $('nav-wish').addEventListener('click', function () { showView('view-wishlist'); renderWishlist(); });
   $('btn-nav-amap').addEventListener('click', function () { openNavApp('amap'); });
   $('btn-nav-baidu').addEventListener('click', function () { openNavApp('baidu'); });
@@ -1673,34 +1682,150 @@ function renderAiResult() {
 }
 
 
-/* ---------- v1.3.1：定位出发规划（位置只在本地使用，不上传） ---------- */
-function getPosition() {
+/* ---------- v1.3.2：定位（GPS 主路径 + 多级回退；坐标仅用于解析城市名，不保存上传） ----------
+   诊断（v1.3.1 为什么定不了位）：
+   1) AndroidManifest.xml 只有 INTERNET，没有 ACCESS_FINE/COARSE_LOCATION；@capacitor/geolocation
+      插件自带的 AndroidManifest 为空，插件 README 明确要求应用自己声明这两个权限。Android 系统对
+      未声明的权限直接静默拒绝，连授权弹框都不会出现，插件 getCurrentPosition 必然失败。
+   2) 旧代码失败后只 fallback 到 WebView 的 navigator.geolocation，而 WebView 定位同样受应用定位
+      权限管辖，同样失败；且失败后没有任何 IP 回退，只剩一句通用提示。
+   3) App 以 https://localhost 提供页面（androidScheme: https），http 源会被混合内容拦截，所以
+      IP 与天气回退必须优先用 https 服务。
+   回退链：Capacitor GPS（显式检查/申请权限，返回 accuracy 米数）→ 浏览器 navigator.geolocation →
+   IP 定位（仅精确到城市，明确标注）→ 手动输入出发城市。每一步失败都有明确提示，绝不静默。 */
+var LOC_TIMEOUT_MS = 10000; /* 单次定位超时不超过 10 秒 */
+var WX_TIMEOUT_MS = 8000;   /* 每个天气源超时 8 秒 */
+function fetchJsonTimeout(url, ms) {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  var timeoutMs = ms || WX_TIMEOUT_MS;
   return new Promise(function (resolve, reject) {
-    function tryBrowser() {
-      try {
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
-          navigator.geolocation.getCurrentPosition(
-            function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); },
-            function (err) { reject(err || new Error('geolocation denied')); },
-            { timeout: 10000, maximumAge: 60000 });
-        } else reject(new Error('no geolocation'));
-      } catch (e) { reject(e); }
-    }
-    try {
-      var C = window.Capacitor, G = C && C.Plugins && C.Plugins.Geolocation;
-      if (G && G.getCurrentPosition) {
-        var pr = G.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
-        if (pr && pr.then) pr.then(function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude }); }).catch(function () { tryBrowser(); });
-        else tryBrowser();
-        return;
-      }
-    } catch (e) { /* 降级到浏览器定位 */ }
-    tryBrowser();
+    var done = false;
+    var timer = setTimeout(function () { if (!done) { done = true; reject(new Error('timeout ' + timeoutMs + 'ms')); } }, timeoutMs);
+    fetch(url).then(function (r) {
+      if (done) return;
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) { if (!done) { done = true; clearTimeout(timer); resolve(j); } })
+      .catch(function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
   });
 }
+/* 兼容旧调用：无超时限制的普通 fetch JSON */
 function fetchJsonSafe(url) {
   if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
   return fetch(url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+}
+/* Capacitor Geolocation：先显式检查权限，未授权则申请；授权后取 GPS 位置（含 accuracy 米数）。
+   拒绝时错误带 code='denied'，调用方据此给明确提示与重试入口。 */
+function capacitorPosition() {
+  return new Promise(function (resolve, reject) {
+    var G = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+    if (!G || !G.getCurrentPosition) return reject(new Error('no capacitor geolocation'));
+    function deniedErr(e) { var er = (e instanceof Error) ? e : new Error('permission denied'); er.code = 'denied'; return er; }
+    function take() {
+      var pr;
+      try { pr = G.getCurrentPosition({ enableHighAccuracy: true, timeout: LOC_TIMEOUT_MS, maximumAge: 60000 }); }
+      catch (e) { return reject(e); }
+      if (!pr || !pr.then) return reject(new Error('no promise'));
+      pr.then(function (p) {
+        resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, source: 'gps' });
+      }).catch(function (e) {
+        /* 插件在权限被拒时也可能直接以错误返回（而非走 requestPermissions 回调） */
+        var msg = String((e && e.message) || '');
+        if (/denied|permission/i.test(msg)) reject(deniedErr(e));
+        else reject(e);
+      });
+    }
+    if (G.checkPermissions) {
+      var cp;
+      try { cp = G.checkPermissions(); } catch (e) { return take(); }
+      if (!cp || !cp.then) return take();
+      cp.then(function (st) {
+        var s = st && (st.location || st.coarseLocation);
+        if (s === 'granted') return take();
+        if (s === 'denied') {
+          if (G.requestPermissions) {
+            G.requestPermissions().then(function (st2) {
+              var s2 = st2 && (st2.location || st2.coarseLocation);
+              if (s2 === 'granted') take();
+              else reject(deniedErr());
+            }).catch(function (e) { reject(deniedErr(e)); });
+          } else reject(deniedErr());
+          return;
+        }
+        take(); /* prompt 或未知状态：直接取位置，让系统弹框决定 */
+      }).catch(function () { take(); });
+    } else take();
+  });
+}
+/* 浏览器 navigator.geolocation（WebView 内同样受应用定位权限管辖，仅作第二级回退） */
+function browserPosition() {
+  return new Promise(function (resolve, reject) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          function (p) { resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, source: 'gps' }); },
+          function (err) {
+            var e = err || new Error('geolocation denied');
+            if (err && err.code === 1) e.code = 'denied';
+            reject(e);
+          },
+          { enableHighAccuracy: true, timeout: LOC_TIMEOUT_MS, maximumAge: 60000 });
+      } else reject(new Error('no geolocation'));
+    } catch (e) { reject(e); }
+  });
+}
+/* 英文城市名 → 中文城市名：用城市库拼音精确/前缀匹配（ipwho.is 返回英文城市名） */
+function matchEnglishCity(enName) {
+  var q = String(enName || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!q || typeof CITY_INDEX === 'undefined') return '';
+  var best = null;
+  CITY_INDEX.forEach(function (it) {
+    var py = String(it.py || '').replace(/ /g, '');
+    if (py === q) best = it.n;
+  });
+  if (best) return best;
+  CITY_INDEX.forEach(function (it) {
+    if (best) return;
+    var py = String(it.py || '').replace(/ /g, '');
+    if (py && py.indexOf(q) === 0) best = it.n;
+  });
+  return best || '';
+}
+/* IP 定位：只精确到城市。https 优先（App 页面为 https，http 会被混合内容拦截）；
+   ipwho.is（https）主用，ip-api.com（http，仅当 WebView 允许混合内容时才通）备选。 */
+function ipPosition() {
+  return fetchJsonTimeout('https://ipwho.is/', WX_TIMEOUT_MS).then(function (j) {
+    if (!j || !j.success || !j.city) throw new Error('ipwho no city');
+    return { lat: j.latitude, lng: j.longitude, accuracy: null, source: 'ip', city: matchEnglishCity(j.city) };
+  }).catch(function () {
+    return fetchJsonTimeout('http://ip-api.com/json/?lang=zh-CN', WX_TIMEOUT_MS).then(function (j) {
+      if (!j || j.status !== 'success' || !j.city) throw new Error('ip-api no city');
+      return { lat: j.lat, lng: j.lon, accuracy: null, source: 'ip', city: j.city };
+    });
+  });
+}
+/* 坐标 → 城市名：BigDataCloud 反向地理编码（免 key，https）；失败则离线算城市库最近城市（150km 内才认） */
+function nearestCityName(lat, lng) {
+  var best = null, bestD = Infinity;
+  Object.keys(CITY_DB).forEach(function (n) {
+    var c = CITY_DB[n];
+    if (!c || !c.lat || !c.lng) return;
+    var d = haversineKm(lat, lng, c.lat, c.lng);
+    if (d < bestD) { bestD = d; best = n; }
+  });
+  return best && bestD <= 150 ? { name: best, km: bestD } : null;
+}
+function resolveCityFromCoords(lat, lng) {
+  return fetchJsonTimeout('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=zh', WX_TIMEOUT_MS)
+    .then(function (j) {
+      var city = (j && (j.city || j.locality || j.principalSubdivision || '')) || '';
+      if (city) return city;
+      throw new Error('no city');
+    })
+    .catch(function () {
+      var n = nearestCityName(lat, lng);
+      return n ? n.name : '';
+    });
 }
 /* 当前位置到第一站城市的耗时估算：同城驾车/地铁；≤300km 高铁 250km/h；>300km 飞机 800km/h + 2 小时 */
 function originEstimateText(lat, lng, firstCity) {
@@ -1715,46 +1840,82 @@ function plannerOriginText() {
   if (!planner || !planner.myLocation || !planner.cities.length) return '';
   var first = planner.cities[0].name;
   var est = originEstimateText(planner.myLocation.lat, planner.myLocation.lng, first);
-  return '从我的位置出发（' + planner.myLocation.label + '）→ ' + first + (est ? '：' + est : '');
+  /* 精度必须如实标注：IP 定位只精确到城市；GPS 显示误差米数 */
+  var acc = '';
+  if (planner.myLocation.source === 'ip') acc = '（IP 定位，仅精确到城市）';
+  else if (planner.myLocation.accuracy != null) acc = '（GPS，误差约 ' + Math.round(planner.myLocation.accuracy) + ' 米）';
+  return '从我的位置出发（' + planner.myLocation.label + acc + '）→ ' + first + (est ? '：' + est : '');
 }
 function plannerOriginBannerHtml() {
   var txt = plannerOriginText();
   if (!txt) return '';
   return '<div class="origin-banner">📍 ' + esc(txt) + '</div>';
 }
+function setLocStatus(msg) { var el = $('pl-loc-status'); if (el) el.textContent = msg; }
+function showLocRetry(show) { var b = $('btn-pl-locate-retry'); if (b) b.style.display = show ? '' : 'none'; }
+function accuracyText(pos) { return (pos.accuracy != null) ? '误差约 ' + Math.round(pos.accuracy) + ' 米' : ''; }
 function locateMe() {
   if (!planner) return;
-  var statusEl = $('pl-loc-status');
-  if (statusEl) statusEl.textContent = '📍 正在定位…';
-  getPosition().then(function (pos) {
-    var label = pos.lat.toFixed(4) + ', ' + pos.lng.toFixed(4);
-    planner.myLocation = { lat: pos.lat, lng: pos.lng, city: '', label: label };
-    /* 免费免 key 的 BigDataCloud 客户端反向地理编码；失败则只显示经纬度 */
-    fetchJsonSafe('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + pos.lat + '&longitude=' + pos.lng + '&localityLanguage=zh')
-      .then(function (j) {
-        var city = (j && (j.city || j.locality || '')) || '';
-        if (city) {
-          planner.myLocation.city = city;
-          planner.myLocation.label = city;
-          planner.origin = city;
-          var inp = $('pl-origin'); if (inp) inp.value = city;
-          if (statusEl) statusEl.textContent = '📍 已定位到' + city + '，出发城市已自动填入；到第一站的路程见上方时间轴（估算）。';
-        } else if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），未能解析出城市名，请手动选择出发城市。';
-      })
-      .catch(function () {
-        if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），城市解析失败，请手动选择出发城市。';
-      })
-      .then(function () { renderPlanner(); });
-    if (statusEl) statusEl.textContent = '📍 已定位（' + label + '），正在解析城市名…';
+  showLocRetry(false);
+  setLocStatus('📍 正在请求定位权限并通过 GPS 定位…');
+  function applyPos(pos, city) {
+    planner.myLocation = { lat: pos.lat, lng: pos.lng, city: city || '', label: city || (pos.lat.toFixed(4) + ', ' + pos.lng.toFixed(4)), source: pos.source, accuracy: pos.accuracy };
+    if (city) {
+      planner.origin = city;
+      var inp = $('pl-origin'); if (inp) inp.value = city;
+    }
     renderPlanner();
-  }).catch(function () {
-    if (statusEl) statusEl.textContent = '定位失败或未授权，已回退到手动输入：请在上方填写出发城市。';
+  }
+  function deniedStatus() {
+    setLocStatus('📍 定位权限被拒绝：请在手机「设置 → 应用 → 旅行行程规划 → 权限」中开启定位权限，然后点「重新定位」；也可以直接在上方手动输入出发城市。');
+    showLocRetry(true);
+  }
+  function failAll() {
+    setLocStatus('📍 定位失败：GPS、网络与 IP 定位都不可用。请在上方手动输入出发城市，或点「重新定位」再试一次。');
+    showLocRetry(true);
     toast('定位失败，请手动输入出发城市');
+  }
+  function finishGps(pos, kindLabel) {
+    setLocStatus('📍 ' + kindLabel + '已定位（' + accuracyText(pos) + '），正在解析城市名…');
+    return resolveCityFromCoords(pos.lat, pos.lng).then(function (city) {
+      applyPos(pos, city);
+      if (city) setLocStatus('📍 已定位到' + city + '（' + kindLabel + '，' + accuracyText(pos) + '），出发城市已自动填入；到第一站的路程见上方时间轴（估算）。坐标仅用于解析城市名，不保存上传。');
+      else { setLocStatus('📍 已定位（' + kindLabel + '，' + accuracyText(pos) + '），未能解析出城市名，请手动选择出发城市。'); showLocRetry(true); }
+    });
+  }
+  capacitorPosition().then(function (pos) {
+    return finishGps(pos, 'GPS');
+  }).catch(function (e) {
+    if (e && e.code === 'denied') { deniedStatus(); return; }
+    setLocStatus('📍 GPS 信号弱或超时，正在尝试网络定位…');
+    return browserPosition().then(function (pos) {
+      return finishGps(pos, '网络定位');
+    }).catch(function (e2) {
+      if (e2 && e2.code === 'denied') { deniedStatus(); return; }
+      setLocStatus('📍 GPS 与网络定位都失败，正在通过 IP 定位城市（仅精确到城市）…');
+      return ipPosition().then(function (pos) {
+        applyPos(pos, pos.city);
+        if (pos.city) setLocStatus('📍 IP 定位到' + pos.city + '（IP 定位，仅精确到城市），出发城市已自动填入；如需更精确的位置请开启 GPS 后点「重新定位」。');
+        else { setLocStatus('📍 IP 定位成功但未能识别出城市，请手动输入出发城市。'); showLocRetry(true); }
+      }).catch(function () { failAll(); });
+    });
   });
 }
 
-/* ---------- v1.3.1：目的地天气（Open-Meteo 免费免 key；失败回退 CLIMATE 气候参考） ---------- */
+/* ---------- v1.3.2：目的地天气（多源回退；真实预报优先，气候参考仅为最后兜底） ----------
+   v1.3.1 只有 Open-Meteo 单一境外源：大陆网络不稳定时直接失败。改为：
+   Open-Meteo → wttr.in → 7timer（均为免 key）→ 本地 CLIMATE 当季气候参考。
+   每个源 8 秒超时；真实预报标注来源与更新时间；气候参考必须标注“气候参考，非实时预报”，
+   绝不冒充实时预报；全部失败（含无气候数据）时显示“天气暂不可用”并给重试按钮。
+   城市经纬度优先用城市库已有数据，缺失才调 Open-Meteo geocoding。 */
 var weatherCache = {};
+var weatherPending = {};
+var WX_SOURCE_LABEL = { 'open-meteo': 'Open-Meteo', 'wttr': 'wttr.in', '7timer': '7timer' };
+function wxUpdatedNow() {
+  var now = new Date();
+  return (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
+    (now.getHours() < 10 ? '0' : '') + now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+}
 function seasonOf(dateStr) {
   var m = parseInt(String(dateStr).slice(5, 7), 10);
   if (m >= 3 && m <= 5) return 'spring';
@@ -1771,52 +1932,110 @@ function climateFor(city, dateStr) {
   } catch (e) { /* 数据文件未就绪时静默降级 */ }
   return null;
 }
-function loadDayWeather(trip, dateStr, cityName) {
+function wxFromOpenMeteo(lat, lng, dateStr) {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
+    '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&start_date=' + dateStr + '&end_date=' + dateStr;
+  return fetchJsonTimeout(url, WX_TIMEOUT_MS).then(function (j) {
+    var d = j && j.daily;
+    if (!d || !d.time || !d.time.length || d.temperature_2m_max[0] == null) throw new Error('no forecast');
+    return { hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], desc: WEATHER_TEXT[d.weather_code[0]] || '多云', source: 'open-meteo', updated: wxUpdatedNow() };
+  });
+}
+/* wttr.in WWO 天气码 → 中文 */
+var WWO_TEXT = { '113': '晴', '116': '多云', '119': '阴', '122': '阴', '143': '雾', '176': '阵雨', '179': '雨夹雪', '182': '雨夹雪', '185': '毛毛雨', '200': '雷阵雨', '227': '小雪', '230': '大雪', '248': '雾', '260': '雾', '263': '小雨', '266': '小雨', '281': '中雨', '284': '大雨', '293': '小雨', '296': '小雨', '299': '中雨', '302': '大雨', '305': '大雨', '308': '暴雨', '311': '冻雨', '314': '冻雨', '317': '冻雨', '320': '雨夹雪', '323': '小雪', '326': '小雪', '329': '中雪', '332': '大雪', '335': '大雪', '338': '大雪', '350': '冰雹', '353': '阵雨', '356': '阵雨', '359': '暴雨', '362': '雨夹雪', '365': '雨夹雪', '368': '小雪', '371': '中雪', '374': '冰雹', '377': '冰雹', '386': '雷阵雨', '389': '雷阵雨', '392': '雷阵雨伴雪', '395': '大雪' };
+function wxFromWttr(lat, lng, cityName, dateStr) {
+  var loc = (lat && lng) ? (lat + ',' + lng) : encodeURIComponent(cityName);
+  return fetchJsonTimeout('https://wttr.in/' + loc + '?format=j1', WX_TIMEOUT_MS).then(function (j) {
+    var arr = j && j.weather;
+    if (!arr || !arr.length) throw new Error('no wttr data');
+    var day = null;
+    for (var i = 0; i < arr.length; i++) if (arr[i].date === dateStr) { day = arr[i]; break; }
+    if (!day) throw new Error('no wttr day');
+    var hourly = day.hourly || [];
+    var mid = hourly[4] || hourly[Math.floor(hourly.length / 2)] || hourly[0];
+    var code = (mid && mid.weatherCode) || (hourly[0] && hourly[0].weatherCode);
+    var hi = parseFloat(day.maxtempC), lo = parseFloat(day.mintempC);
+    if (isNaN(hi) || isNaN(lo)) throw new Error('no wttr temp');
+    return { hi: hi, lo: lo, desc: WWO_TEXT[String(code)] || '多云', source: 'wttr', updated: wxUpdatedNow() };
+  });
+}
+/* 7timer civil 产品天气串 → 中文 */
+var SEVEN_TIMER_TEXT = { 'clearday': '晴', 'clearnight': '晴', 'pcloudyday': '多云', 'pcloudynight': '多云', 'mcloudyday': '多云', 'mcloudynight': '多云', 'cloudyday': '阴', 'cloudynight': '阴', 'humidday': '多云', 'humidnight': '多云', 'lightrainday': '小雨', 'lightrainnight': '小雨', 'oshowerday': '阵雨', 'oshowernight': '阵雨', 'ishowerday': '阵雨', 'ishowernight': '阵雨', 'lightsnowday': '小雪', 'lightsnownight': '小雪', 'rainday': '中雨', 'rainnight': '中雨', 'snowday': '中雪', 'snownight': '中雪', 'rainsnowday': '雨夹雪', 'rainsnownight': '雨夹雪', 'tsday': '雷阵雨', 'tsnight': '雷阵雨', 'tsrainday': '雷阵雨', 'tsrainnight': '雷阵雨', 'fogday': '雾', 'fognight': '雾', 'windyday': '大风', 'windynight': '大风' };
+function wxFrom7Timer(lat, lng, dateStr) {
+  /* 7timer 只支持 http 时会被混合内容拦截，实测 https 同样可用，故用 https */
+  var url = 'https://www.7timer.info/bin/api.pl?lon=' + lng + '&lat=' + lat + '&product=civil&output=json';
+  return fetchJsonTimeout(url, WX_TIMEOUT_MS).then(function (j) {
+    var ds = j && j.dataseries;
+    if (!ds || !ds.length || !j.init) throw new Error('no 7timer data');
+    var initMs = Date.UTC(+j.init.slice(0, 4), +j.init.slice(4, 6) - 1, +j.init.slice(6, 8), +j.init.slice(8, 10));
+    var hi = null, lo = null, noon = null, noonDiff = Infinity;
+    ds.forEach(function (e) {
+      var t = new Date(initMs + (+e.timepoint || 0) * 3600000 + 8 * 3600000); /* 转北京时间 */
+      var ds2 = t.getUTCFullYear() + '-' + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + t.getUTCDate()).slice(-2);
+      if (ds2 !== dateStr) return;
+      if (e.temp2m != null) { hi = hi == null ? e.temp2m : Math.max(hi, e.temp2m); lo = lo == null ? e.temp2m : Math.min(lo, e.temp2m); }
+      var diff = Math.abs(t.getUTCHours() - 12);
+      if (diff < noonDiff) { noonDiff = diff; noon = e; }
+    });
+    if (hi == null || !noon) throw new Error('no 7timer day');
+    return { hi: hi, lo: lo, desc: SEVEN_TIMER_TEXT[noon.weather] || '多云', source: '7timer', updated: wxUpdatedNow() };
+  });
+}
+function loadDayWeather(trip, dateStr, cityName, elId) {
+  var targetId = elId || 'day-weather';
   var key = cityName + '|' + dateStr;
   function paint(w) {
-    var el = $('day-weather');
+    var el = $(targetId);
     if (!el) return;
-    if (!w) { el.innerHTML = '🌤️ 天气暂不可用'; return; }
-    var hi = (w.hi == null ? '—' : Math.round(w.hi) + '°');
-    var lo = (w.lo == null ? '—' : Math.round(w.lo) + '°');
-    if (w.source === 'live') {
-      el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天 ' + hi + ' / 夜间 ' + lo +
-        ' <span class="wx-src">来源 Open-Meteo · 更新 ' + esc(w.updated || '') + '</span>';
+    if (!w) {
+      el.innerHTML = '🌤️ 天气暂不可用 <button class="mini-btn wx-retry" type="button">重试</button>';
     } else {
-      el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天约 ' + hi + ' / 夜间约 ' + lo +
-        ' <span class="wx-src">气候参考，非实时预报</span>';
+      var hi = (w.hi == null ? '—' : Math.round(w.hi) + '°');
+      var lo = (w.lo == null ? '—' : Math.round(w.lo) + '°');
+      if (w.source === 'climate') {
+        el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天约 ' + hi + ' / 夜间约 ' + lo +
+          ' <span class="wx-src">气候参考，非实时预报</span>' +
+          ' <button class="mini-btn wx-retry" type="button">重试</button>';
+      } else {
+        el.innerHTML = '🌤️ ' + esc(cityName) + ' ' + esc(w.desc) + ' · 白天 ' + hi + ' / 夜间 ' + lo +
+          ' <span class="wx-src">来源 ' + esc(WX_SOURCE_LABEL[w.source] || w.source) + ' · 更新 ' + esc(w.updated || '') + '</span>';
+      }
     }
-  }
-  if (weatherCache[key]) { paint(weatherCache[key]); return Promise.resolve(weatherCache[key]); }
-  var info = cityInfo(cityName);
-  function withCoords(lat, lng) {
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lng +
-      '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&start_date=' + dateStr + '&end_date=' + dateStr;
-    return fetchJsonSafe(url).then(function (j) {
-      var d = j && j.daily;
-      if (!d || !d.time || !d.time.length || d.temperature_2m_max[0] == null) throw new Error('no forecast');
-      var now = new Date();
-      var upd = (now.getMonth() + 1) + '月' + now.getDate() + '日 ' +
-        (now.getHours() < 10 ? '0' : '') + now.getHours() + ':' + (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
-      var w = { hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0], desc: WEATHER_TEXT[d.weather_code[0]] || '多云', source: 'live', updated: upd };
-      weatherCache[key] = w; return w;
+    var b = el.querySelector('.wx-retry');
+    if (b) b.addEventListener('click', function () {
+      delete weatherCache[key];
+      delete weatherPending[key];
+      el.innerHTML = '🌤️ 天气加载中…';
+      loadDayWeather(trip, dateStr, cityName, targetId);
     });
   }
+  if (weatherCache[key]) { paint(weatherCache[key]); return Promise.resolve(weatherCache[key]); }
+  if (weatherPending[key]) return weatherPending[key].then(function (w) { paint(w); return w; });
+  var info = cityInfo(cityName);
+  var lat = info && info.lat, lng = info && info.lng;
+  function liveChain(lat2, lng2) {
+    return wxFromOpenMeteo(lat2, lng2, dateStr)
+      .catch(function () { return wxFromWttr(lat2, lng2, cityName, dateStr); })
+      .catch(function () { return wxFrom7Timer(lat2, lng2, dateStr); });
+  }
   var p;
-  if (info && info.lat && info.lng) p = withCoords(info.lat, info.lng);
+  if (lat && lng) p = liveChain(lat, lng);
   else {
-    p = fetchJsonSafe('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityName) + '&count=1&language=zh&format=json')
+    p = fetchJsonTimeout('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(cityName) + '&count=1&language=zh&format=json', WX_TIMEOUT_MS)
       .then(function (j) {
         var r = j && j.results && j.results[0];
         if (!r) throw new Error('no geo');
-        return withCoords(r.latitude, r.longitude);
-      });
+        return liveChain(r.latitude, r.longitude);
+      })
+      .catch(function () { return wxFromWttr(null, null, cityName, dateStr); })
+      .catch(function () { throw new Error('no coords'); });
   }
-  return p.catch(function () { return climateFor(cityName, dateStr); })
-    .then(function (w) { if (w) weatherCache[key] = w; paint(w); return w; })
-    .catch(function () { paint(null); return null; });
+  var finalP = p.catch(function () { return climateFor(cityName, dateStr); })
+    .then(function (w) { if (w) weatherCache[key] = w; delete weatherPending[key]; paint(w); return w; })
+    .catch(function () { delete weatherPending[key]; paint(null); return null; });
+  weatherPending[key] = finalP;
+  return finalP;
 }
-
 /* ---------- v1.3.1：一键导航（优先高德；未安装时用网页版；不内嵌地图） ---------- */
 function navUrls(lat, lng, name) {
   var n = encodeURIComponent(name || '目的地');
