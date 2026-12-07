@@ -412,6 +412,90 @@ const asyncDone2 = (async () => {
   check('定位实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
 })();
 
+/* ---------- 实例 D5：v1.3.3 定位授权流程（首次弹框 / 曾拒绝后重问 / 权限检查异常兜底） ----------
+   复核依据（@capacitor/geolocation 7.1.8 原生源码）：
+   - 从未授权时 checkPermissions 返回 location='prompt'；app 走 take() 直接调 getCurrentPosition，
+     插件内部 handlePermissionRequest 会主动 requestPermissionForAlias，即弹出系统授权框；
+   - 拒绝过一次但可重问时返回 'prompt-with-rationale'，同样走 take() 弹框；
+   - 定位总开关关闭时 checkPermissions 直接 reject，app 的 .catch(take) 兜底仍走到 getCurrentPosition；
+   - 永久拒绝时 checkPermissions 返回 'denied'，app 调 requestPermissions（无参 = 请求全部别名，
+     即 FINE+COARSE），获批后走 take() 取位置；仍拒绝则显示去系统设置的指引，且再次点击仍会
+     再次尝试 requestPermissions（系统对永久拒绝直接返回，不会再弹框，属 Android 既定行为）。 */
+const asyncDone5 = (async () => {
+  const { w, errors } = makeDom(null);
+  const d = w.document;
+  w.fetch = function (url) {
+    if (String(url).indexOf('bigdatacloud') > -1) return fakeFetchOk({ city: '北京', locality: '' })(url);
+    return Promise.reject(new Error('offline'));
+  };
+  function setupPlanner() {
+    w.openPlanner();
+    setInput(w, d.getElementById('pl-city-search'), '西安');
+    const chip = d.querySelector('[data-chip="西安"]');
+    if (chip) click(w, chip);
+  }
+  function geoMock(checkState, requestState) {
+    let gcpCalls = 0, rpCalls = 0;
+    w.Capacitor = { Plugins: { Geolocation: {
+      checkPermissions: function () {
+        if (checkState === 'reject') return Promise.reject(new Error('LOCATION_DISABLED'));
+        return Promise.resolve({ location: checkState, coarseLocation: checkState });
+      },
+      requestPermissions: function () { rpCalls++; return Promise.resolve({ location: requestState, coarseLocation: requestState }); },
+      getCurrentPosition: function () { gcpCalls++; return Promise.resolve({ coords: { latitude: 39.9042, longitude: 116.4074, accuracy: 12 } }); }
+    } } };
+    return { calls: function () { return { gcp: gcpCalls, rp: rpCalls }; } };
+  }
+
+  /* D5a：首次点击（从未授权，checkPermissions='prompt'）→ 直接取位置（插件内部弹框）→ 成功 */
+  setupPlanner();
+  const mA = geoMock('prompt', 'granted');
+  w.locateMe();
+  await sleep(100);
+  check('首次授权弹框路径：prompt 状态仍调用 getCurrentPosition', mA.calls().gcp === 1, 'gcp=' + mA.calls().gcp);
+  check('首次授权弹框路径：定位成功填入北京', w.planner.origin === '北京' && w.planner.myLocation.source === 'gps', 'origin=' + w.planner.origin);
+
+  /* D5b：拒绝过一次但可重问（prompt-with-rationale）→ 再次弹框 → 成功 */
+  setupPlanner();
+  const mB = geoMock('prompt-with-rationale', 'granted');
+  w.locateMe();
+  await sleep(100);
+  check('曾拒绝可重问：仍调用 getCurrentPosition 再次弹框', mB.calls().gcp === 1, 'gcp=' + mB.calls().gcp);
+  check('曾拒绝可重问：定位成功填入北京', w.planner.origin === '北京', 'origin=' + w.planner.origin);
+
+  /* D5c：定位总开关关闭导致 checkPermissions 抛错 → 兜底仍调用 getCurrentPosition，不吞弹框机会 */
+  setupPlanner();
+  const mC = geoMock('reject', 'granted');
+  w.locateMe();
+  await sleep(100);
+  check('权限检查抛错：兜底仍调用 getCurrentPosition', mC.calls().gcp === 1, 'gcp=' + mC.calls().gcp);
+  check('权限检查抛错：定位成功填入北京', w.planner.origin === '北京', 'origin=' + w.planner.origin);
+
+  /* D5d：永久拒绝后 requestPermissions 获批（用户在设置里开了权限再回来）→ 取位置成功 */
+  setupPlanner();
+  const mD = geoMock('denied', 'granted');
+  w.locateMe();
+  await sleep(100);
+  check('永久拒绝后重问：确实调用了 requestPermissions', mD.calls().rp === 1, 'rp=' + mD.calls().rp);
+  check('永久拒绝后重问：获批后调用 getCurrentPosition', mD.calls().gcp === 1, 'gcp=' + mD.calls().gcp);
+  check('永久拒绝后重问：定位成功填入北京', w.planner.origin === '北京', 'origin=' + w.planner.origin);
+
+  /* D5e：永久拒绝且重问仍拒绝 → 去设置指引 + 重试入口；再点重试仍会尝试 requestPermissions */
+  setupPlanner();
+  const mE = geoMock('denied', 'denied');
+  w.locateMe();
+  await sleep(100);
+  check('永久拒绝仍拒绝：提示去系统设置开启', d.getElementById('pl-loc-status').textContent.indexOf('定位权限被拒绝') > -1, d.getElementById('pl-loc-status').textContent);
+  check('永久拒绝仍拒绝：重试按钮出现', d.getElementById('btn-pl-locate-retry').style.display !== 'none');
+  check('永久拒绝仍拒绝：不自动填入出发城市', w.planner.origin === '');
+  check('永久拒绝仍拒绝：已尝试过一次 requestPermissions', mE.calls().rp === 1, 'rp=' + mE.calls().rp);
+  click(w, d.getElementById('btn-pl-locate-retry'));
+  await sleep(100);
+  check('拒绝后点重试：再次尝试 requestPermissions', mE.calls().rp === 2, 'rp=' + mE.calls().rp);
+  check('拒绝后点重试：仍显示去系统设置指引', d.getElementById('pl-loc-status').textContent.indexOf('定位权限被拒绝') > -1);
+  check('定位授权实例零 console 错误', errors.length === 0, errors.slice(0, 3).join(' | '));
+})();
+
 /* ---------- 实例 E：v1.3.2 天气多源回退（wttr / 7timer / 气候兜底 / 无数据重试 / 规划页） ---------- */
 const asyncDone3 = (async () => {
   const { w, errors } = makeDom(null);
@@ -561,7 +645,7 @@ const asyncDone4 = (async () => {
 })();
 
 
-Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4]).then(() => {
+Promise.all([asyncDone, asyncDone2, asyncDone3, asyncDone4, asyncDone5]).then(() => {
 console.log('\n通过 ' + pass + ' / ' + (pass + fail) + '，失败 ' + fail + ' 项' + (fail ? '：' + failures.join('；') : ''));
 process.exit(fail ? 1 : 0);
 });
