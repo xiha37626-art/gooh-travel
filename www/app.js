@@ -1522,38 +1522,88 @@ function cityGuideHtml(city) {
     '<h5>🗺️ 逐日攻略</h5><ul>' + guide + '</ul>' +
     '<p class="hint">攻略为本地整理的基础信息，门票与开放时间以现场为准，临行前请复核。</p></div>';
 }
-/* 地点详情弹层：开放时间与最晚入园 / 预约须知 / 避坑提醒 / 最佳游览时间 */
-function openSpotDetail(city, spotName) {
-  var d = spotDetail(city, spotName);
-  var info = cityInfo(city);
-  var sp = info ? info.spots.filter(function (x) { return x[0] === spotName; })[0] : null;
-  var title = esc(spotName) + ' · ' + esc(city);
-  var body;
-  if (d) {
-    body = '<div class="sd-rows">' +
-      '<div class="sd-row"><b>🕐 开放时间与最晚入园</b><p>' + esc(d.open) + '</p></div>' +
-      '<div class="sd-row"><b>🎫 门票参考</b><p>' + esc(d.ticket) + '（非实时票价）</p></div>' +
-      '<div class="sd-row"><b>📝 预约须知</b><p>' + esc(d.book) + '</p></div>' +
-      '<div class="sd-row"><b>⚠️ 避坑提醒</b><p>' + esc(d.pitfall) + '</p></div>' +
-      '<div class="sd-row"><b>🌅 最佳游览时间</b><p>' + esc(d.best) + '</p></div>' +
-      (d.photo ? '<div class="sd-row"><b>📸 拍照打卡点</b><p>' + esc(d.photo) + '</p></div>' : '') +
-      (d.guide ? '<div class="sd-row"><b>💡 小攻略</b><p>' + esc(d.guide) + '</p></div>' : '') +
-      '</div>' +
-      '<p class="hint">信息核验日期：2026-12-07。门票与开放时间可能调整，临行前请复核。</p>';
-  } else {
-    body = '<div class="sd-rows">' +
-      '<div class="sd-row"><b>🕐 开放时间与最晚入园</b><p>以现场为准</p></div>' +
-      '<div class="sd-row"><b>🎫 门票参考</b><p>以现场为准</p></div>' +
-      '<div class="sd-row"><b>📝 预约须知</b><p>' + (sp ? esc(sp[5]) + '。' : '') + '热门景点建议提前在官方渠道预约，临行前复核。</p></div>' +
-      '<div class="sd-row"><b>⚠️ 避坑提醒</b><p>节假日人流大，尽量错峰；以现场公告为准。</p></div>' +
-      '<div class="sd-row"><b>🌅 最佳游览时间</b><p>上午人少光线好；傍晚适合看日落夜景。</p></div></div>' +
-      '<p class="hint">该地点暂无手写详情，以上为通用提示。</p>';
-  }
-  if (sp) body = '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' + body;
-  body += '<div class="btn-row"><button class="btn ghost small" id="btn-spot-nav" type="button">🧭 导航</button>' +
+/* ---------- v1.3.2：景点联网查询（本地无详情时自动查；免 key 免费源） ---------- */
+/* 回退链：Nominatim（地名/地址/类型）与中文维基百科摘要（简介）并行查，各 8 秒超时；
+   任一成功即展示并标注来源，全部失败显示重试入口，绝不空白。
+   结果缓存到独立 localStorage key（gooh-travel-spot-online-v1），不碰行程数据 gooh-travel-v1；
+   查不到开放时间/票价时写“未查询到”，不编造。 */
+var SPOT_ONLINE_LS_KEY = 'gooh-travel-spot-online-v1';
+var SPOT_ONLINE_MAX = 100;
+var spotDetailSeq = 0;
+function spotOnlineCacheKey(city, spot) { return city + '|' + spot; }
+function spotOnlineCacheRead() {
+  try { var raw = localStorage.getItem(SPOT_ONLINE_LS_KEY); var d = raw ? JSON.parse(raw) : null; return (d && typeof d === 'object') ? d : {}; }
+  catch (e) { return {}; }
+}
+function spotOnlineCacheGet(city, spot) { return spotOnlineCacheRead()[spotOnlineCacheKey(city, spot)] || null; }
+function spotOnlineCachePut(city, spot, val) {
+  try {
+    var c = spotOnlineCacheRead();
+    c[spotOnlineCacheKey(city, spot)] = val;
+    var keys = Object.keys(c);
+    if (keys.length > SPOT_ONLINE_MAX) {
+      keys.sort(function (a, b) { return (c[a].cachedAt || 0) - (c[b].cachedAt || 0); });
+      for (var i = 0; i < keys.length - SPOT_ONLINE_MAX; i++) delete c[keys[i]];
+    }
+    localStorage.setItem(SPOT_ONLINE_LS_KEY, JSON.stringify(c));
+  } catch (e) { /* 缓存失败不影响展示 */ }
+}
+function fetchJsonTimeout(url, ms) {
+  if (typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+  var timeoutId;
+  var timeoutP = new Promise(function (_, reject) { timeoutId = setTimeout(function () { reject(new Error('timeout')); }, ms || 8000); });
+  var p;
+  try { p = fetch(url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }); }
+  catch (e) { p = Promise.reject(e); }
+  return Promise.race([p, timeoutP]).then(function (v) { clearTimeout(timeoutId); return v; }, function (e) { clearTimeout(timeoutId); throw e; });
+}
+var SPOT_TYPE_ZH = { historic: '历史遗迹', tourism: '旅游景点', leisure: '休闲场所', natural: '自然景观', water: '水域', pedestrian: '步行街', building: '建筑', amenity: '公共设施', place: '地点', boundary: '区域', shop: '商铺', highway: '道路', peak: '山峰', island: '岛屿', park: '公园', museum: '博物馆', temple: '寺庙', garden: '园林' };
+function fetchSpotOnline(city, spotName) {
+  var q = encodeURIComponent((city ? city + ' ' : '') + spotName);
+  var nomP = fetchJsonTimeout('https://nominatim.openstreetmap.org/search?q=' + q + '&format=json&addressdetails=1&accept-language=zh-CN&limit=1', 8000)
+    .then(function (arr) {
+      var r = (arr && arr[0]) || null;
+      if (!r) return null;
+      return { address: r.display_name || '', type: r.type || r.class || '', lat: r.lat, lon: r.lon };
+    }).catch(function () { return null; });
+  var wikiP = fetchJsonTimeout('https://zh.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(spotName), 8000)
+    .then(function (j) {
+      if (!j || j.type === 'disambiguation' || !j.extract) return null;
+      return { intro: String(j.extract).slice(0, 400), title: j.title || spotName };
+    }).catch(function () { return null; });
+  return Promise.all([nomP, wikiP]).then(function (parts) {
+    var nom = parts[0], wiki = parts[1];
+    if (!nom && !wiki) return null;
+    var sources = [];
+    if (wiki) sources.push('维基百科');
+    if (nom) sources.push('OpenStreetMap');
+    return { intro: wiki ? wiki.intro : '', address: nom ? nom.address : '', type: nom ? (SPOT_TYPE_ZH[nom.type] || nom.type) : '', source: sources.join(' / '), cachedAt: Date.now() };
+  });
+}
+function spotOnlineHtml(res) {
+  return '<div class="sd-rows">' +
+    '<div class="sd-row"><b>📖 简介</b><p>' + (res.intro ? esc(res.intro) : '未查询到简介，可参考以下位置信息。') + '</p></div>' +
+    '<div class="sd-row"><b>📍 地址 / 位置</b><p>' + (res.address ? esc(res.address) : '未查询到') + '</p></div>' +
+    (res.type ? '<div class="sd-row"><b>🏷️ 类型</b><p>' + esc(res.type) + '</p></div>' : '') +
+    '<div class="sd-row"><b>🕐 开放时间与最晚入园</b><p>未查询到</p></div>' +
+    '<div class="sd-row"><b>🎫 门票参考</b><p>未查询到</p></div></div>' +
+    '<p class="sd-src">来源：' + esc(res.source) + '（联网查询结果，仅供参考）</p>' +
+    '<p class="hint">开放时间与门票未查询到，临行前请以现场与官方渠道为准。</p>';
+}
+function spotLoadingHtml() {
+  return '<div class="sd-loading">正在联网查询…</div>' +
+    '<p class="hint">本地暂无该地点详情，正在为你联网查询（维基百科 / OpenStreetMap），稍等片刻。</p>';
+}
+function spotFailedHtml() {
+  return '<div class="sd-rows"><div class="sd-row"><b>📡 暂时查不到</b><p>网络查询失败，已为你保留入口，可点重试。</p></div></div>' +
+    '<p class="hint">可能原因：网络不通，或该地点在查询源中暂无记录。重试仍失败时，请以现场公告为准。</p>' +
+    '<div class="btn-row"><button class="btn block" id="btn-spot-retry" type="button">🔄 重新查询</button></div>';
+}
+function spotButtonsHtml(city, spotName) {
+  return '<div class="btn-row"><button class="btn ghost small" id="btn-spot-nav" type="button">🧭 导航</button>' +
     '<button class="btn ghost small" id="btn-spot-wish" type="button">' + (isWishlisted(city, spotName) ? '❤️ 已收藏' : '🤍 想去') + '</button></div>';
-  $('spot-detail-title').textContent = title;
-  $('spot-detail-body').innerHTML = body;
+}
+function wireSpotButtons(city, spotName, sp) {
   var navBtn = $('btn-spot-nav');
   if (navBtn) navBtn.addEventListener('click', function () {
     var lat = sp ? sp[1] : null, lng = sp ? sp[2] : null;
@@ -1565,7 +1615,63 @@ function openSpotDetail(city, spotName) {
     toggleWishlist(city, spotName);
     wishBtn.textContent = isWishlisted(city, spotName) ? '❤️ 已收藏' : '🤍 想去';
   });
+}
+function spotDescHtml(sp) { return sp ? '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' : ''; }
+/* 地点详情弹层：开放时间与最晚入园 / 预约须知 / 避坑提醒 / 最佳游览时间 */
+function openSpotDetail(city, spotName) {
+  var d = spotDetail(city, spotName);
+  var info = cityInfo(city);
+  var sp = info ? info.spots.filter(function (x) { return x[0] === spotName; })[0] : null;
+  var title = esc(spotName) + ' · ' + esc(city);
+  var mySeq = ++spotDetailSeq;
+  $('spot-detail-title').textContent = title;
+  if (d) {
+    var body = '<div class="sd-rows">' +
+      '<div class="sd-row"><b>🕐 开放时间与最晚入园</b><p>' + esc(d.open) + '</p></div>' +
+      '<div class="sd-row"><b>🎫 门票参考</b><p>' + esc(d.ticket) + '（非实时票价）</p></div>' +
+      '<div class="sd-row"><b>📝 预约须知</b><p>' + esc(d.book) + '</p></div>' +
+      '<div class="sd-row"><b>⚠️ 避坑提醒</b><p>' + esc(d.pitfall) + '</p></div>' +
+      '<div class="sd-row"><b>🌅 最佳游览时间</b><p>' + esc(d.best) + '</p></div>' +
+      (d.photo ? '<div class="sd-row"><b>📸 拍照打卡点</b><p>' + esc(d.photo) + '</p></div>' : '') +
+      (d.guide ? '<div class="sd-row"><b>💡 小攻略</b><p>' + esc(d.guide) + '</p></div>' : '') +
+      '</div>' +
+      '<p class="hint">信息核验日期：2026-12-07。门票与开放时间可能调整，临行前请复核。</p>';
+    $('spot-detail-body').innerHTML = spotDescHtml(sp) + body + spotButtonsHtml(city, spotName);
+    wireSpotButtons(city, spotName, sp);
+    openSheet('sheet-spot');
+    return;
+  }
+  /* 本地无详情：先看缓存，命中直接展示；否则先显示“正在联网查询…”，再自动联网查 */
+  var cached = spotOnlineCacheGet(city, spotName);
+  if (cached) {
+    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotOnlineHtml(cached) + spotButtonsHtml(city, spotName);
+    wireSpotButtons(city, spotName, sp);
+    openSheet('sheet-spot');
+    return;
+  }
+  $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotLoadingHtml() + spotButtonsHtml(city, spotName);
+  wireSpotButtons(city, spotName, sp);
   openSheet('sheet-spot');
+  function renderFailed() {
+    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotFailedHtml() + spotButtonsHtml(city, spotName);
+    wireSpotButtons(city, spotName, sp);
+    var retryBtn = $('btn-spot-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function () { openSpotDetail(city, spotName); });
+  }
+  return fetchSpotOnline(city, spotName).then(function (res) {
+    if (mySeq !== spotDetailSeq) return null;
+    if (!$('sheet-spot') || !$('sheet-spot').classList.contains('open')) return null;
+    if (!res) { renderFailed(); return null; }
+    spotOnlineCachePut(city, spotName, res);
+    $('spot-detail-body').innerHTML = spotDescHtml(sp) + spotOnlineHtml(res) + spotButtonsHtml(city, spotName);
+    wireSpotButtons(city, spotName, sp);
+    return res;
+  }).catch(function () {
+    if (mySeq !== spotDetailSeq) return null;
+    if (!$('sheet-spot') || !$('sheet-spot').classList.contains('open')) return null;
+    renderFailed();
+    return null;
+  });
 }
 /* 当日一句话概览：主题 + 核心点 + 首末时间（RESEARCH 结论 2） */
 function dayOverviewHtml(stops) {

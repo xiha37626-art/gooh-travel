@@ -440,6 +440,9 @@ main { padding: 12px 12px 0; }
 
 /* 地点详情弹层 */
 .sd-desc { font-size: 14px; color: var(--ink-2); background: var(--bg); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.6; }
+/* v1.3.2 联网查询态：查询中 / 来源标注 */
+.sd-loading { padding: 20px 6px; text-align: center; font-size: 15px; line-height: 1.8; }
+.sd-src { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin-top: 10px; }
 .sd-row { border-bottom: 1px solid var(--line); padding: 12px 0; }
 .sd-row:last-child { border-bottom: none; }
 .sd-row b { font-size: 14px; display: block; margin-bottom: 3px; }
