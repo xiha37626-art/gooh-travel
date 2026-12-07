@@ -96,6 +96,22 @@
           <input id="pl-city-search" placeholder="🔍 搜索城市：汉字 / 拼音 / 首字母，如 北京 / beijing / bj / 乌镇" maxlength="20">
         </div>
         <div class="city-chips" id="pl-city-chips"></div>
+        <!-- v1.3.5：联网搜景点（高德 place/text，需在 www/config.js 填 Key；未配 Key / 无网络时回落内置景点） -->
+        <div class="field">
+          <input id="pl-spot-search" placeholder="🔍 联网搜景点：输入关键词，如 故宫 / 博物馆 / 火锅" maxlength="30">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>搜索范围</label>
+            <select id="pl-spot-city">
+              <option value="">全国</option>
+            </select>
+          </div>
+          <div class="field" style="flex:0 0 auto;align-self:flex-end">
+            <button class="btn ghost small" id="btn-pl-spot-search" type="button">搜索</button>
+          </div>
+        </div>
+        <div id="pl-spot-results"></div>
         <div id="pl-city-cards"></div>
         <p class="hint">点城市加入行程；每个城市卡片上有景点 / 美食 / 打卡三个推荐 Tab，点「＋加入 / ✓ 已选」挑要去的地方，点地点名可看开放时间、预约、避坑等详情；「城市攻略」里有住宿、交通和逐日安排。</p>
       </div>
@@ -494,6 +510,7 @@
 
 <div class="toast" id="toast"></div>
 <script src="cities.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

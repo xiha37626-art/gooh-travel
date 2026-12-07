@@ -1,0 +1,2186 @@
+{
+  "天安门广场": {
+    "city": "北京",
+    "poi_id": "B000A83C1S",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "颐和园": {
+    "city": "北京",
+    "poi_id": "B000A7O1CU",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "八达岭长城": {
+    "city": "北京",
+    "poi_id": "B000A45467",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "天坛": {
+    "city": "北京",
+    "poi_id": "B000A81CB2",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "故宫": {
+    "city": "北京",
+    "poi_id": "B000A8UIN8",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "外滩": {
+    "city": "上海",
+    "poi_id": "B00155FXB3",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "东方明珠": {
+    "city": "上海",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "上海迪士尼乐园": {
+    "city": "上海",
+    "poi_id": "B0KDJ78DYD",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "广州塔": {
+    "city": "广州",
+    "poi_id": "B00140WBI1",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "大熊猫繁育研究基地": {
+    "city": "成都",
+    "poi_id": "B001C7WE5S",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "宽窄巷子": {
+    "city": "成都",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "洪崖洞": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "长江索道": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "兵马俑": {
+    "city": "西安",
+    "poi_id": "B0FFGXMLTU",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "大雁塔": {
+    "city": "西安",
+    "poi_id": "B001D023F0",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "西安城墙": {
+    "city": "西安",
+    "poi_id": "B001D0WP6V",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "回民街": {
+    "city": "西安",
+    "poi_id": "B001D140J1",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "西湖断桥": {
+    "city": "杭州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "灵隐寺": {
+    "city": "杭州",
+    "poi_id": "B023B02842",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "中山陵": {
+    "city": "南京",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "夫子庙": {
+    "city": "南京",
+    "poi_id": "B0FFHOSW24",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "黄鹤楼": {
+    "city": "武汉",
+    "poi_id": "B001B0I4K0",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "橘子洲": {
+    "city": "长沙",
+    "poi_id": "B0HD2ZB2M1",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "岳麓山": {
+    "city": "长沙",
+    "poi_id": "B02DB065D6",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "滇池": {
+    "city": "昆明",
+    "poi_id": "B0FFFPCY9E",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "石林": {
+    "city": "昆明",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "洱海": {
+    "city": "大理",
+    "poi_id": "B0L2CSGNDX",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "玉龙雪山": {
+    "city": "丽江",
+    "poi_id": "B03780HQXM",
+    "rating": "4.3",
+    "fetched_date": "2026-12-07"
+  },
+  "鼓浪屿": {
+    "city": "厦门",
+    "poi_id": "B0FFGIJ31G",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "厦门大学": {
+    "city": "厦门",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "栈桥": {
+    "city": "青岛",
+    "poi_id": "B0IA3PI63W",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "崂山": {
+    "city": "青岛",
+    "poi_id": "B0214080BH",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "五大道": {
+    "city": "天津",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "拙政园": {
+    "city": "苏州",
+    "poi_id": "B020001R2Q",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "太平山顶": {
+    "city": "香港",
+    "poi_id": "B073C0YCF7",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "香港迪士尼乐园": {
+    "city": "香港",
+    "poi_id": "B073C039N2",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "大三巴牌坊": {
+    "city": "澳门",
+    "poi_id": "B073D00ASB",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "亚龙湾": {
+    "city": "三亚",
+    "poi_id": "B0FFHOSUOJ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "蜈支洲岛": {
+    "city": "三亚",
+    "poi_id": "B0M39R9Z2L",
+    "rating": "2.7",
+    "fetched_date": "2026-12-07"
+  },
+  "冰雪大世界": {
+    "city": "哈尔滨",
+    "poi_id": "B01C317HZ0",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "中央大街": {
+    "city": "哈尔滨",
+    "poi_id": "B01C30KLK4",
+    "rating": "4.1",
+    "fetched_date": "2026-12-07"
+  },
+  "沈阳故宫": {
+    "city": "沈阳",
+    "poi_id": "B001809F61",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "趵突泉": {
+    "city": "济南",
+    "poi_id": "B0LRFH675Y",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "少林寺": {
+    "city": "郑州",
+    "poi_id": "B0173065N4",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "三坊七巷": {
+    "city": "福州",
+    "poi_id": "B024F0VEQ4",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "滕王阁": {
+    "city": "南昌",
+    "poi_id": "B031701YGL",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "黔灵山公园": {
+    "city": "贵阳",
+    "poi_id": "B03530P3K2",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "天山天池": {
+    "city": "乌鲁木齐",
+    "poi_id": "B03E20M4SC",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "天一阁": {
+    "city": "宁波",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "鼋头渚": {
+    "city": "无锡",
+    "poi_id": "B0HD2ZCB74",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "瘦西湖": {
+    "city": "扬州",
+    "poi_id": "B0FFHOSW3U",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "开元寺": {
+    "city": "泉州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "漓江": {
+    "city": "桂林",
+    "poi_id": "B0FFGHDFZ5",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "龙脊梯田": {
+    "city": "桂林",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "张家界国家森林公园": {
+    "city": "张家界",
+    "poi_id": "B02E800EFM",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "天门山": {
+    "city": "张家界",
+    "poi_id": "B02E80MSFO",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "龙门石窟": {
+    "city": "洛阳",
+    "poi_id": "B017B00X4D",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "蓬莱阁": {
+    "city": "烟台",
+    "poi_id": "B0LDDHAZVX",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "布达拉宫": {
+    "city": "拉萨",
+    "poi_id": "B037B01F68",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "大昭寺": {
+    "city": "拉萨",
+    "poi_id": "B037B00F2D",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "纳木错": {
+    "city": "拉萨",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "塔尔寺": {
+    "city": "西宁",
+    "poi_id": "B03CB06N7F",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "青海湖": {
+    "city": "西宁",
+    "poi_id": "B0FFG97SN2",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "云冈石窟": {
+    "city": "大同",
+    "poi_id": "B0160001P5",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "悬空寺": {
+    "city": "大同",
+    "poi_id": "B0FFF3LXOW",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "宝塔山": {
+    "city": "延安",
+    "poi_id": "B038F00Q2K",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "壶口瀑布": {
+    "city": "延安",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "南湖": {
+    "city": "嘉兴",
+    "poi_id": "B0FFGFAF9S",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "乌镇": {
+    "city": "嘉兴",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "黄山风景区": {
+    "city": "黄山",
+    "poi_id": "B022F0ML6Z",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "宏村": {
+    "city": "黄山",
+    "poi_id": "B022F00F44",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "峨眉山": {
+    "city": "乐山",
+    "poi_id": "B03410OH95",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "九寨沟": {
+    "city": "阿坝",
+    "poi_id": "B0345001JL",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "稻城亚丁": {
+    "city": "甘孜",
+    "poi_id": "B03440N0U0",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "黄果树": {
+    "city": "安顺",
+    "poi_id": "B0FFHCXU0K",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "西江千户苗寨": {
+    "city": "黔东南",
+    "poi_id": "B03570161U",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "梵净山": {
+    "city": "铜仁",
+    "poi_id": "B0FFGIICIX",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "元阳梯田": {
+    "city": "红河",
+    "poi_id": "B0FFH6PA0J",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "普者黑": {
+    "city": "文山",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "香格里拉": {
+    "city": "迪庆",
+    "poi_id": "B03770LT2U",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "敦煌莫高窟": {
+    "city": "酒泉",
+    "poi_id": "B0FFG1X6H8",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "嘉峪关": {
+    "city": "嘉峪关",
+    "poi_id": "B079100049",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "茶卡盐湖": {
+    "city": "西宁",
+    "poi_id": "B0FFIA7L4Y",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "喀纳斯": {
+    "city": "阿勒泰",
+    "poi_id": "B038A0061O",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "呼伦贝尔草原": {
+    "city": "呼伦贝尔",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "阿尔山": {
+    "city": "兴安盟",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "漠河北极村": {
+    "city": "大兴安岭",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "雪乡": {
+    "city": "牡丹江",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "长白山": {
+    "city": "延边",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "凤凰古城": {
+    "city": "湘西",
+    "poi_id": "B02E700F2Q",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "平遥古城": {
+    "city": "晋中",
+    "poi_id": "B016200MKK",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "五台山": {
+    "city": "忻州",
+    "poi_id": "B015E00GTR",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "雁门关": {
+    "city": "忻州",
+    "poi_id": "B015E00DWA",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "莫干山": {
+    "city": "湖州",
+    "poi_id": "B023C02L4J",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "千岛湖": {
+    "city": "杭州",
+    "poi_id": "B0FFHOSSGK",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "婺源": {
+    "city": "上饶",
+    "poi_id": "B0FFF66TY2",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "庐山": {
+    "city": "九江",
+    "poi_id": "B0HDXZ8WKG",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "井冈山": {
+    "city": "吉安",
+    "poi_id": "B031C00QDM",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "武夷山": {
+    "city": "南平",
+    "poi_id": "B025705ICN",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "泰宁": {
+    "city": "三明",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "三清山": {
+    "city": "上饶",
+    "poi_id": "B0FFGIISZR",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "龙虎山": {
+    "city": "鹰潭",
+    "poi_id": "B0H1GHTANO",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "武当山": {
+    "city": "十堰",
+    "poi_id": "B0FFFDEXVP",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "神农架": {
+    "city": "神农架",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "恩施大峡谷": {
+    "city": "恩施",
+    "poi_id": "B02CE02V2J",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "宜昌三峡": {
+    "city": "宜昌",
+    "poi_id": "B0HRVXGNQY",
+    "rating": "4.1",
+    "fetched_date": "2026-12-07"
+  },
+  "南锣鼓巷": {
+    "city": "北京",
+    "poi_id": "B0FFFAH7I9",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "景山公园": {
+    "city": "北京",
+    "poi_id": "B000A7I1OL",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "雍和宫": {
+    "city": "北京",
+    "poi_id": "B000A7BGMG",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "南京路步行街": {
+    "city": "上海",
+    "poi_id": "B0FFF5VNSV",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "豫园": {
+    "city": "上海",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "田子坊": {
+    "city": "上海",
+    "poi_id": "B0FFHCV9QI",
+    "rating": "3.7",
+    "fetched_date": "2026-12-07"
+  },
+  "武康路": {
+    "city": "上海",
+    "poi_id": "B0IA3PHRXP",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "上海博物馆": {
+    "city": "上海",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "沙面岛": {
+    "city": "广州",
+    "poi_id": "B0FFFAJYVI",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "陈家祠": {
+    "city": "广州",
+    "poi_id": "B0FFHOSV0F",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "珠江夜游": {
+    "city": "广州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "上下九步行街": {
+    "city": "广州",
+    "poi_id": "B0LKDCNQKT",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "白云山": {
+    "city": "广州",
+    "poi_id": "B0H1GHTHZO",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "广东省博物馆": {
+    "city": "广州",
+    "poi_id": "B00140U6L3",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "世界之窗": {
+    "city": "长沙",
+    "poi_id": "B02DB068W5",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "深圳湾公园": {
+    "city": "深圳",
+    "poi_id": "B0FFFRDS71",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "大梅沙海滨公园": {
+    "city": "深圳",
+    "poi_id": "B02F3001AA",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "欢乐谷": {
+    "city": "深圳",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "平安金融中心云际观光层": {
+    "city": "深圳",
+    "poi_id": "B0FFK7OXTF",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "甘坑古镇": {
+    "city": "深圳",
+    "poi_id": "B0FFGB242E",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "深圳博物馆": {
+    "city": "深圳",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "武侯祠": {
+    "city": "成都",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "锦里": {
+    "city": "成都",
+    "poi_id": "B0L0JMFXP3",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "杜甫草堂": {
+    "city": "成都",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "春熙路": {
+    "city": "成都",
+    "poi_id": "B0KUN7L690",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "都江堰": {
+    "city": "成都",
+    "poi_id": "B001C06PA9",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "青城山": {
+    "city": "成都",
+    "poi_id": "B0HDXH8IRU",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "解放碑": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "磁器口古镇": {
+    "city": "重庆",
+    "poi_id": "B00170IFE4",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "李子坝轻轨穿楼": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "八一路好吃街": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "南山一棵树观景台": {
+    "city": "重庆",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "鹅岭二厂": {
+    "city": "重庆",
+    "poi_id": "B0MA2UQZ1R",
+    "rating": "3.7",
+    "fetched_date": "2026-12-07"
+  },
+  "华清池": {
+    "city": "西安",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "陕西历史博物馆": {
+    "city": "西安",
+    "poi_id": "B001D03PEX",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "大唐不夜城": {
+    "city": "西安",
+    "poi_id": "B001D0VWAX",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "钟鼓楼": {
+    "city": "西安",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "雷峰塔": {
+    "city": "杭州",
+    "poi_id": "B023B09LKR",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "龙井村": {
+    "city": "杭州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "西溪湿地": {
+    "city": "杭州",
+    "poi_id": "B0MUM5VSRP",
+    "rating": "3.3",
+    "fetched_date": "2026-12-07"
+  },
+  "河坊街": {
+    "city": "杭州",
+    "poi_id": "B0FFGQ772L",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "南京博物院": {
+    "city": "南京",
+    "poi_id": "B001907TGR",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "玄武湖": {
+    "city": "南京",
+    "poi_id": "B0FFIW7DUI",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "总统府": {
+    "city": "南京",
+    "poi_id": "B00190BMRC",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "老门东": {
+    "city": "南京",
+    "poi_id": "B00190BU4S",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "鸡鸣寺": {
+    "city": "南京",
+    "poi_id": "B0FFH62KNA",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "武汉长江大桥": {
+    "city": "武汉",
+    "poi_id": "B001B0JP4S",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "东湖": {
+    "city": "武汉",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "户部巷": {
+    "city": "武汉",
+    "poi_id": "B0FFF5V6F4",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "湖北省博物馆": {
+    "city": "武汉",
+    "poi_id": "B001B0JYXS",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "昙华林": {
+    "city": "武汉",
+    "poi_id": "B001B1H7IS",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "江汉路步行街": {
+    "city": "武汉",
+    "poi_id": "B001B0J07F",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "湖南省博物馆": {
+    "city": "长沙",
+    "poi_id": "B02DB00018",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "太平街": {
+    "city": "长沙",
+    "poi_id": "BZ9FP401JZ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "坡子街": {
+    "city": "长沙",
+    "poi_id": "B0FFGQ570S",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "天心阁": {
+    "city": "长沙",
+    "poi_id": "B02DB03ZUX",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "翠湖公园": {
+    "city": "昆明",
+    "poi_id": "B0367065BF",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "云南民族村": {
+    "city": "昆明",
+    "poi_id": "B036706Y83",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "西山森林公园": {
+    "city": "昆明",
+    "poi_id": "B0KUBZQXJH",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "金马碧鸡坊": {
+    "city": "昆明",
+    "poi_id": "B036711C9G",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "大观公园": {
+    "city": "昆明",
+    "poi_id": "B036700032",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "大理古城": {
+    "city": "大理",
+    "poi_id": "B0FFFZH0RQ",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "崇圣寺三塔": {
+    "city": "大理",
+    "poi_id": "B0HKLRTS6R",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "喜洲古镇": {
+    "city": "大理",
+    "poi_id": "B0FFH27SSH",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "苍山": {
+    "city": "大理",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "双廊古镇": {
+    "city": "大理",
+    "poi_id": "B036814RT7",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "小普陀": {
+    "city": "大理",
+    "poi_id": "B0368000B7",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "丽江古城": {
+    "city": "丽江",
+    "poi_id": "B0378008PR",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "泸沽湖": {
+    "city": "丽江",
+    "poi_id": "B0FFFED5PK",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "束河古镇": {
+    "city": "丽江",
+    "poi_id": "B03780HUIN",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "黑龙潭": {
+    "city": "丽江",
+    "poi_id": "B0FFF5TSNO",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "拉市海": {
+    "city": "丽江",
+    "poi_id": "B0I3LRY63D",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "木府": {
+    "city": "丽江",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "曾厝垵": {
+    "city": "厦门",
+    "poi_id": "B0MR3K08ZS",
+    "rating": "0.3",
+    "fetched_date": "2026-12-07"
+  },
+  "南普陀寺": {
+    "city": "厦门",
+    "poi_id": "B025003QZU",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "环岛路": {
+    "city": "厦门",
+    "poi_id": "B0IA3YLDMF",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "沙坡尾": {
+    "city": "厦门",
+    "poi_id": "B0HK94XSHB",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "云水谣": {
+    "city": "厦门",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "八大关": {
+    "city": "青岛",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "五四广场": {
+    "city": "青岛",
+    "poi_id": "B021402991",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "青岛啤酒博物馆": {
+    "city": "青岛",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "信号山公园": {
+    "city": "青岛",
+    "poi_id": "B021401767",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "金沙滩": {
+    "city": "烟台",
+    "poi_id": "B0FFG0FYSH",
+    "rating": "4.1",
+    "fetched_date": "2026-12-07"
+  },
+  "天津之眼": {
+    "city": "天津",
+    "poi_id": "B00160F6Y9",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "意式风情街": {
+    "city": "天津",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "古文化街": {
+    "city": "天津",
+    "poi_id": "B0I1419U2R",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "海河夜游": {
+    "city": "天津",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "瓷房子": {
+    "city": "天津",
+    "poi_id": "B001611ODN",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "国家海洋博物馆": {
+    "city": "天津",
+    "poi_id": "B0FFG7TPYR",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "平江路": {
+    "city": "苏州",
+    "poi_id": "B0FFG6OTD5",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "山塘街": {
+    "city": "苏州",
+    "poi_id": "BZAGQT023N",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "虎丘": {
+    "city": "苏州",
+    "poi_id": "B020001DMQ",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "周庄": {
+    "city": "苏州",
+    "poi_id": "B02000IQJS",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "苏州博物馆": {
+    "city": "苏州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "金鸡湖": {
+    "city": "苏州",
+    "poi_id": "BY0001P0LN",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "南山文化旅游区": {
+    "city": "三亚",
+    "poi_id": "B03830047D",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "天涯海角": {
+    "city": "三亚",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "鹿回头": {
+    "city": "三亚",
+    "poi_id": "B0FFFDRV93",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "大东海": {
+    "city": "三亚",
+    "poi_id": "B0FFH11R3A",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "椰梦长廊": {
+    "city": "三亚",
+    "poi_id": "B0HGCUJCYN",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "圣索菲亚教堂": {
+    "city": "哈尔滨",
+    "poi_id": "B0MUFXIOZC",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "太阳岛": {
+    "city": "哈尔滨",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "松花江索道": {
+    "city": "哈尔滨",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "果戈里大街": {
+    "city": "哈尔滨",
+    "poi_id": "B01C30KLU5",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "龙塔": {
+    "city": "哈尔滨",
+    "poi_id": "B01C30JLQJ",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "北陵公园": {
+    "city": "沈阳",
+    "poi_id": "B00180J99V",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "九一八历史博物馆": {
+    "city": "沈阳",
+    "poi_id": "BV10049735",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "中街": {
+    "city": "沈阳",
+    "poi_id": "B0FFHOSU1B",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "张氏帅府": {
+    "city": "沈阳",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "棋盘山": {
+    "city": "沈阳",
+    "poi_id": "B0018171I5",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "辽宁省博物馆": {
+    "city": "沈阳",
+    "poi_id": "B00181CCPS",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "大明湖": {
+    "city": "济南",
+    "poi_id": "B0KUBZMOI6",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "千佛山": {
+    "city": "济南",
+    "poi_id": "B0213071O8",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "黑虎泉": {
+    "city": "济南",
+    "poi_id": "B021302AA7",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "宽厚里": {
+    "city": "济南",
+    "poi_id": "B0G1AO1CPQ",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "泉城广场": {
+    "city": "济南",
+    "poi_id": "B021302AAB",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "灵岩寺": {
+    "city": "济南",
+    "poi_id": "B021302B59",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "河南博物院": {
+    "city": "郑州",
+    "poi_id": "B01730HZRE",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "黄河风景名胜区": {
+    "city": "郑州",
+    "poi_id": "BV10092360",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "二七纪念塔": {
+    "city": "郑州",
+    "poi_id": "B0M1XZ54ZA",
+    "rating": "4.0",
+    "fetched_date": "2026-12-07"
+  },
+  "郑州方特": {
+    "city": "郑州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "城隍庙": {
+    "city": "郑州",
+    "poi_id": "B01730ISGR",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "嵩山": {
+    "city": "郑州",
+    "poi_id": "B01730JJSQ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "鼓山": {
+    "city": "福州",
+    "poi_id": "B0FFHOSWUR",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "西湖公园": {
+    "city": "福州",
+    "poi_id": "B024F05ERL",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "福州国家森林公园": {
+    "city": "福州",
+    "poi_id": "B024F05EJD",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "烟台山": {
+    "city": "烟台",
+    "poi_id": "B0HGTS7OPF",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "上下杭": {
+    "city": "福州",
+    "poi_id": "B0FFHWYGX0",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "云顶": {
+    "city": "福州",
+    "poi_id": "B0FFFH0B1C",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "八一起义纪念馆": {
+    "city": "南昌",
+    "poi_id": "B031704VYJ",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "秋水广场": {
+    "city": "南昌",
+    "poi_id": "B0LG154LWI",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "梅岭": {
+    "city": "南昌",
+    "poi_id": "B0FFFDS16T",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "江西省博物馆": {
+    "city": "南昌",
+    "poi_id": "B0FFGY018L",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "南昌之星摩天轮": {
+    "city": "南昌",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "凤凰沟": {
+    "city": "南昌",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "甲秀楼": {
+    "city": "贵阳",
+    "poi_id": "B035301NFU",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "青岩古镇": {
+    "city": "贵阳",
+    "poi_id": "B035300ESE",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "花溪公园": {
+    "city": "贵阳",
+    "poi_id": "B035300A51",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "天河潭": {
+    "city": "贵阳",
+    "poi_id": "B035300A2B",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "筑城广场": {
+    "city": "贵阳",
+    "poi_id": "B03530OT4B",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "贵州省博物馆": {
+    "city": "贵阳",
+    "poi_id": "B0FFFEFLJ5",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "黄河铁桥": {
+    "city": "兰州",
+    "poi_id": "B0J39ZE5PD",
+    "rating": "4.2",
+    "fetched_date": "2026-12-07"
+  },
+  "白塔山公园": {
+    "city": "兰州",
+    "poi_id": "B03A3093D2",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "甘肃省博物馆": {
+    "city": "兰州",
+    "poi_id": "B03A30AKRC",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "五泉山": {
+    "city": "兰州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "正宁路夜市": {
+    "city": "兰州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "水车博览园": {
+    "city": "兰州",
+    "poi_id": "B03A30AQJT",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "兴隆山": {
+    "city": "兰州",
+    "poi_id": "B0FFGXAIET",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "红山公园": {
+    "city": "乌鲁木齐",
+    "poi_id": "B03DF066YE",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "新疆博物馆": {
+    "city": "乌鲁木齐",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "国际大巴扎": {
+    "city": "乌鲁木齐",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "南山牧场": {
+    "city": "乌鲁木齐",
+    "poi_id": "B0L09CDJ4Q",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "盐湖": {
+    "city": "乌鲁木齐",
+    "poi_id": "B0FFFEDEGO",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "水磨沟公园": {
+    "city": "乌鲁木齐",
+    "poi_id": "BV10905773",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "东钱湖": {
+    "city": "宁波",
+    "poi_id": "B023E0579Q",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "宁波博物馆": {
+    "city": "宁波",
+    "poi_id": "B0FFGOPPNR",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "老外滩": {
+    "city": "宁波",
+    "poi_id": "B0FFHOSTAZ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "鼓楼": {
+    "city": "宁波",
+    "poi_id": "B0FFFDRVOH",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "雪窦山": {
+    "city": "宁波",
+    "poi_id": "B023E07FDK",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "前童古镇": {
+    "city": "宁波",
+    "poi_id": "B023E05C1U",
+    "rating": "4.3",
+    "fetched_date": "2026-12-07"
+  },
+  "石浦渔港": {
+    "city": "宁波",
+    "poi_id": "B0LA4G8SE7",
+    "rating": "3.8",
+    "fetched_date": "2026-12-07"
+  },
+  "灵山大佛": {
+    "city": "无锡",
+    "poi_id": "B01FE00DQ6",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "惠山古镇": {
+    "city": "无锡",
+    "poi_id": "B01FE16WVG",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "三国城": {
+    "city": "无锡",
+    "poi_id": "B01FE02VO6",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "梅园": {
+    "city": "无锡",
+    "poi_id": "B01FE036ZV",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "南长街": {
+    "city": "无锡",
+    "poi_id": "B0KUBAUTJJ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "宜兴竹海": {
+    "city": "无锡",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "蠡园": {
+    "city": "无锡",
+    "poi_id": "B01FE0IZ3U",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "个园": {
+    "city": "扬州",
+    "poi_id": "B0202007R2",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "何园": {
+    "city": "扬州",
+    "poi_id": "B0202002FA",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "大明寺": {
+    "city": "扬州",
+    "poi_id": "B020200BTN",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "东关街": {
+    "city": "扬州",
+    "poi_id": "B0KU4AV6HF",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "扬州博物馆": {
+    "city": "扬州",
+    "poi_id": "B02020I0QT",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "文昌阁": {
+    "city": "扬州",
+    "poi_id": "B020200BTI",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "茱萸湾": {
+    "city": "扬州",
+    "poi_id": "B020215DBP",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "清净寺": {
+    "city": "泉州",
+    "poi_id": "B0FFF9OZQG",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "洛阳桥": {
+    "city": "泉州",
+    "poi_id": "B0253008FA",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "西街": {
+    "city": "泉州",
+    "poi_id": "B0IA3AQPUL",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "崇武古城": {
+    "city": "泉州",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "清源山": {
+    "city": "泉州",
+    "poi_id": "B025302QOA",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "天后宫": {
+    "city": "泉州",
+    "poi_id": "B02530063E",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "蟳埔村": {
+    "city": "泉州",
+    "poi_id": "B0H2P7QZPV",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "象鼻山": {
+    "city": "桂林",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "两江四湖": {
+    "city": "桂林",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "阳朔西街": {
+    "city": "桂林",
+    "poi_id": "B0IAHC7KWH",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "银子岩": {
+    "city": "桂林",
+    "poi_id": "B0305026C5",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "遇龙河": {
+    "city": "桂林",
+    "poi_id": "B0FFFS68LV",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "七星公园": {
+    "city": "桂林",
+    "poi_id": "B0KU4H0WNL",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "大峡谷玻璃桥": {
+    "city": "张家界",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "黄龙洞": {
+    "city": "张家界",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "宝峰湖": {
+    "city": "张家界",
+    "poi_id": "B0FFFEDQC9",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "天子山": {
+    "city": "张家界",
+    "poi_id": "B0HD2ZCI82",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "武陵源": {
+    "city": "张家界",
+    "poi_id": "B02E80N9BJ",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "张家界大峡谷": {
+    "city": "张家界",
+    "poi_id": "B02E80MUST",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "白马寺": {
+    "city": "洛阳",
+    "poi_id": "B017B00LMC",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "洛阳博物馆": {
+    "city": "洛阳",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "应天门": {
+    "city": "洛阳",
+    "poi_id": "B0LANMV3E0",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "洛邑古城": {
+    "city": "洛阳",
+    "poi_id": "B0FFHUC3GQ",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "关林": {
+    "city": "洛阳",
+    "poi_id": "B017B01ONY",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "王城公园": {
+    "city": "洛阳",
+    "poi_id": "B017B00FD8",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "老君山": {
+    "city": "洛阳",
+    "poi_id": "B017B00WQI",
+    "rating": "5.0",
+    "fetched_date": "2026-12-07"
+  },
+  "长岛": {
+    "city": "烟台",
+    "poi_id": "B0FFF33TAG",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "养马岛": {
+    "city": "烟台",
+    "poi_id": "B02170253C",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "张裕酒文化博物馆": {
+    "city": "烟台",
+    "poi_id": "B0217016BD",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "昆嵛山": {
+    "city": "烟台",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "牟氏庄园": {
+    "city": "烟台",
+    "poi_id": "B02170RYJO",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "八廓街": {
+    "city": "拉萨",
+    "poi_id": "B0FFF5QRT7",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "罗布林卡": {
+    "city": "拉萨",
+    "poi_id": "B037B01C57",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "羊卓雍措": {
+    "city": "拉萨",
+    "poi_id": "B037D0MKCD",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "哲蚌寺": {
+    "city": "拉萨",
+    "poi_id": "B037B0056D",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "色拉寺": {
+    "city": "拉萨",
+    "poi_id": "B037B00980",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "日月山": {
+    "city": "西宁",
+    "poi_id": "B03CE009I9",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "东关清真大寺": {
+    "city": "西宁",
+    "poi_id": "B03CB0SKT6",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "青海省博物馆": {
+    "city": "西宁",
+    "poi_id": "B03CB040C9",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "南山公园": {
+    "city": "西宁",
+    "poi_id": "B03CB00E17",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "贵德国家地质公园": {
+    "city": "西宁",
+    "poi_id": "B03CE0MKV0",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "大召寺": {
+    "city": "呼和浩特",
+    "poi_id": "B0FFI7R0RA",
+    "rating": "4.0",
+    "fetched_date": "2026-12-07"
+  },
+  "昭君墓": {
+    "city": "呼和浩特",
+    "poi_id": "B01D701BGT",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "塞上老街": {
+    "city": "呼和浩特",
+    "poi_id": "B0MU3PNUZ0",
+    "rating": "4.1",
+    "fetched_date": "2026-12-07"
+  },
+  "内蒙古博物院": {
+    "city": "呼和浩特",
+    "poi_id": "B0FFJVJ58F",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "五塔寺": {
+    "city": "呼和浩特",
+    "poi_id": "B0FFGMDTBH",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "哈素海": {
+    "city": "呼和浩特",
+    "poi_id": "B0FFG3BTTS",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "敕勒川草原": {
+    "city": "呼和浩特",
+    "poi_id": "B0G25SVB25",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "乌素图召": {
+    "city": "呼和浩特",
+    "poi_id": "B01D701BII",
+    "rating": "4.4",
+    "fetched_date": "2026-12-07"
+  },
+  "华严寺": {
+    "city": "大同",
+    "poi_id": "B0160007IG",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "善化寺": {
+    "city": "大同",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "九龙壁": {
+    "city": "大同",
+    "poi_id": "B0160005JK",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "大同古城墙": {
+    "city": "大同",
+    "poi_id": "B0FFGRMZMG",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "恒山": {
+    "city": "大同",
+    "poi_id": "B0KUP7CPHK",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "应县木塔": {
+    "city": "大同",
+    "poi_id": "B015D00MZ0",
+    "rating": "4.9",
+    "fetched_date": "2026-12-07"
+  },
+  "杨家岭": {
+    "city": "延安",
+    "poi_id": "B038F00SLU",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "枣园": {
+    "city": "延安",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "延安革命纪念馆": {
+    "city": "延安",
+    "poi_id": "B038F001QC",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "黄帝陵": {
+    "city": "延安",
+    "poi_id": "B038F001UQ",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "南泥湾": {
+    "city": "延安",
+    "poi_id": "B038F00Q5X",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "凤凰山": {
+    "city": "延安",
+    "poi_id": "B038F0147Z",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "西塘": {
+    "city": "嘉兴",
+    "poi_id": "B0FFFDRXSN",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "月河历史街区": {
+    "city": "嘉兴",
+    "poi_id": "B023D03XX5",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "嘉兴博物馆": {
+    "city": "嘉兴",
+    "poi_id": "B023D02TGS",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "梅花洲": {
+    "city": "嘉兴",
+    "poi_id": "B023D03OFF",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "湘家荡": {
+    "city": "嘉兴",
+    "poi_id": "B023D02HZ0",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "盐官观潮": {
+    "city": "嘉兴",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "西递": {
+    "city": "黄山",
+    "poi_id": "B022F00F38",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "呈坎": {
+    "city": "黄山",
+    "poi_id": "B022F00VO4",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "棠樾牌坊群": {
+    "city": "黄山",
+    "poi_id": "B022F004MK",
+    "rating": "4.5",
+    "fetched_date": "2026-12-07"
+  },
+  "齐云山": {
+    "city": "黄山",
+    "poi_id": "B0FFFDDLA4",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "太平湖": {
+    "city": "黄山",
+    "poi_id": "B0HRDZVGTI",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "徽州古城": {
+    "city": "黄山",
+    "poi_id": "B022F00F50",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "篁岭": {
+    "city": "上饶",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "阆中古城": {
+    "city": "南充",
+    "poi_id": "B033102997",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "镇远古镇": {
+    "city": "黔东南",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "肇兴侗寨": {
+    "city": "黔东南",
+    "poi_id": "B0FFF73RYK",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  },
+  "丹霞山": {
+    "city": "韶关",
+    "poi_id": "B0FFGIJ2CZ",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "雁荡山": {
+    "city": "温州",
+    "poi_id": "B024105R6B",
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "乐山大佛": {
+    "city": "乐山",
+    "poi_id": "B034100387",
+    "rating": "4.8",
+    "fetched_date": "2026-12-07"
+  },
+  "荔波小七孔": {
+    "city": "黔南",
+    "poi_id": null,
+    "rating": null,
+    "fetched_date": "2026-12-07"
+  },
+  "毕棚沟": {
+    "city": "阿坝",
+    "poi_id": "B0FFF5N2SG",
+    "rating": "4.7",
+    "fetched_date": "2026-12-07"
+  },
+  "织金洞": {
+    "city": "毕节",
+    "poi_id": "B0FFMCEONZ",
+    "rating": "4.6",
+    "fetched_date": "2026-12-07"
+  }
+}

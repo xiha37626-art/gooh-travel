@@ -1,5 +1,7 @@
 /* v1.3.0 jsdom 冒烟测试：建行程 / 单城市生成 / 多城市生成 / 选景点 / 记账 / 行李 /
    搜索县城 / 未知地名建行程 / v1.2.1 旧数据迁移 / v1.3.2 系统返回键状态机。
+   v1.3.5 新增：高德评分三处展示（详情弹层 / 地图卡片 / 景点列表）、我的点评 CRUD、
+   高德联网现搜（未配 Key / 成功 / 分页 / 失败回落内置）。
    要求：全部通过，零 console 错误。
    用法：node tests/smoke.js */
 'use strict';
@@ -882,10 +884,35 @@ const asyncDone7 = (async () => {
   const photosFixture = {
     '故宫': { url: 'https://example.com/gugong.jpg', credit: 'Wikimedia Commons', author: '测试作者', title: 'File:Gugong.jpg', city: '北京' }
   };
+  const ratingsFixture = {
+    '故宫': { city: '北京', poi_id: 'B000A8UIN8', rating: '4.9', fetched_date: '2026-12-07' },
+    '颐和园': { city: '北京', poi_id: 'B000A7O1CU', rating: null, fetched_date: '2026-12-07' }
+  };
+  /* 高德 place/text 桩：count 30（25/页），第 1 页 2 条、第 2 页 1 条；amapMode=fail 模拟断网 */
+  let amapMode = 'ok';
+  const amapFixture = {
+    status: '1', info: 'OK', infocode: '10000', count: '30',
+    pois: [
+      { id: 'B001', name: '测试景点A', type: '风景名胜;旅游景点', address: '测试地址A', cityname: '北京', adname: '东城区', location: '116.397,39.909', tel: '', biz_ext: { rating: '4.8' }, photos: [{ url: 'https://example.com/a.jpg' }] },
+      { id: 'B002', name: '测试景点B', type: '风景名胜;旅游景点', address: '测试地址B', cityname: '北京', adname: '海淀区', location: '116.275,39.999', tel: '', biz_ext: {}, photos: [] }
+    ]
+  };
+  const amapFixturePage2 = {
+    status: '1', info: 'OK', infocode: '10000', count: '30',
+    pois: [
+      { id: 'B003', name: '测试景点C', type: '风景名胜;旅游景点', address: '测试地址C', cityname: '北京', adname: '朝阳区', location: '116.4,39.95', tel: '', biz_ext: { rating: '4.7' }, photos: [] }
+    ]
+  };
   w.fetch = function (url) {
     url = String(url);
     if (url.indexOf('spot-coords.json') > -1) return respJson(coordsFixture);
     if (url.indexOf('spot-photos.json') > -1) return respJson(photosFixture);
+    if (url.indexOf('spot-ratings.json') > -1) return respJson(ratingsFixture);
+    if (url.indexOf('restapi.amap.com') > -1) {
+      if (amapMode === 'fail') return Promise.reject(new Error('offline'));
+      if (url.indexOf('page=2') > -1) return respJson(amapFixturePage2);
+      return respJson(amapFixture);
+    }
     return Promise.reject(new Error('offline'));
   };
 
@@ -898,6 +925,12 @@ const asyncDone7 = (async () => {
   check('同名景点城市对不上不用该条', w.spotCoordLookup('故宫', '深圳') === null);
   check('照片按名 + 城市匹配', (() => { const p = w.spotPhotoLookup('故宫', '北京'); return p && p.url === 'https://example.com/gugong.jpg' && p.author === '测试作者'; })());
   check('无照片返回 null（占位图逻辑）', w.spotPhotoLookup('天安门广场', '北京') === null);
+  check('评分数据加载：fixture 2 条', !!loaded.ratings && loaded.ratings['故宫'] && loaded.ratings['故宫'].rating === '4.9');
+  check('评分查询：故宫 4.9（核验日期 2026-12-07）', (() => { const e = w.spotRatingLookup('故宫', '北京'); return e && e.rating === '4.9' && e.fetched_date === '2026-12-07'; })());
+  check('评分查询：无评分返回 null 评分', (() => { const e = w.spotRatingLookup('颐和园', '北京'); return e && e.rating === null; })());
+  check('评分查询：同名景点城市对不上不用该条', w.spotRatingLookup('故宫', '深圳') === null);
+  check('评分文案：有评分带日期', w.spotRatingHtml('故宫', '北京').indexOf('高德评分 4.9 分（2026-12-07）') > -1);
+  check('评分文案：无评分显示暂无评分、不写 0 分', w.spotRatingHtml('颐和园', '北京').indexOf('暂无评分') > -1 && w.spotRatingHtml('颐和园', '北京').indexOf('0 分') === -1);
   check('距离文案：不足 1km 显示米', w.fmtLegKm(0.918) === '918m' && w.fmtLegKm(0.05) === '50m');
   check('距离文案：1km 以上保留 2 位小数', w.fmtLegKm(30.75) === '30.75km' && w.fmtLegKm(55.11) === '55.11km');
 
@@ -943,7 +976,8 @@ const asyncDone7 = (async () => {
   check('地图天数页签：总览 + 各天', d.querySelectorAll('#map-day-tabs .map-day-tab').length === 3);
   check('底部卡片 4 张', d.querySelectorAll('#map-cards .map-card').length === 4);
   check('卡片有导航与详情入口', !!d.querySelector('[data-mapnav]') && !!d.querySelector('[data-mapdetail]'));
-  check('卡片无评分（本次不上评分）', d.getElementById('map-cards').innerHTML.indexOf('评分') === -1 && d.getElementById('map-cards').innerHTML.indexOf('★') === -1);
+  check('地图底部卡片：有评分显示高德评分 4.9 分（2026-12-07）', d.getElementById('map-cards').innerHTML.indexOf('高德评分 4.9 分（2026-12-07）') > -1);
+  check('地图底部卡片：无评分显示暂无评分', d.getElementById('map-cards').innerHTML.indexOf('暂无评分') > -1);
   /* 照片：占位图在数据到货后原地换成真照片 */
   const gugongCard = d.querySelector('#map-cards .map-card');
   check('卡片照片：故宫显示真实照片 + 作者署名', !!gugongCard && !!gugongCard.querySelector('img.spot-photo') && gugongCard.querySelector('img.spot-photo').getAttribute('src') === 'https://example.com/gugong.jpg' && gugongCard.innerHTML.indexOf('测试作者') > -1);
@@ -1009,14 +1043,79 @@ const asyncDone7 = (async () => {
   const pcHtml = d.getElementById('pl-city-cards').innerHTML;
   check('规划页景点行：有照片的显示真照片', pcHtml.indexOf('https://example.com/gugong.jpg') > -1 && pcHtml.indexOf('测试作者') > -1);
   check('规划页景点行：无照片的显示占位图', pcHtml.indexOf('暂无照片') > -1);
-  check('规划页景点行：不显示评分', pcHtml.indexOf('评分') === -1 && pcHtml.indexOf('★') === -1);
+  check('规划页景点行：有评分显示高德评分 4.9 分（2026-12-07）', pcHtml.indexOf('高德评分 4.9 分（2026-12-07）') > -1);
+  check('规划页景点行：无评分显示暂无评分', pcHtml.indexOf('暂无评分') > -1);
   const photoImg = d.querySelector('#pl-city-cards img.spot-photo');
   if (photoImg) photoImg.dispatchEvent(new w.Event('error'));
   check('照片加载失败：原地换成占位图', !!d.querySelector('#pl-city-cards .spot-thumb.ph') && d.getElementById('pl-city-cards').innerHTML.indexOf('照片加载失败') > -1);
   w.openSpotDetail('北京', '故宫');
   await sleep(100);
   check('地点详情弹层：顶部显示真实照片大图', !!d.querySelector('#spot-detail-body .spot-thumb.lg img.spot-photo'));
+  check('地点详情弹层：显示高德评分 4.9 分（2026-12-07）', d.getElementById('spot-detail-body').innerHTML.indexOf('高德评分 4.9 分（2026-12-07）') > -1);
+
+  /* ---- G8：v1.3.5 我的点评 + 联网现搜 ---- */
+  check('点评：无点评时显示“还没有点评，写第一条”', d.getElementById('spot-detail-body').innerHTML.indexOf('还没有点评，写第一条') > -1);
+  check('点评：注明只保存在本机', d.getElementById('spot-detail-body').innerHTML.indexOf('点评只保存在本机，换手机不会同步') > -1);
+  click(w, d.getElementById('btn-review-new'));
+  check('点评：点“写点评”出现表单', d.getElementById('review-form').style.display !== 'none');
+  click(w, d.getElementById('btn-review-submit'));
+  check('点评：未打分不保存', w.spotReviewGet('北京', '故宫') === null);
+  click(w, d.querySelector('#review-stars [data-star="5"]'));
+  setInput(w, d.getElementById('review-text'), '非常值得一去，红墙黄瓦太出片。');
+  click(w, d.getElementById('btn-review-submit'));
+  const savedReview = w.spotReviewGet('北京', '故宫');
+  check('点评：提交后存入 localStorage（5 星 + 文字 + 日期）', !!savedReview && savedReview.stars === 5 && savedReview.text.indexOf('红墙黄瓦') > -1 && /^\d{4}-\d{2}-\d{2}$/.test(savedReview.date), JSON.stringify(savedReview));
+  check('点评：展示区标“我的点评”，与高德评分区分', d.getElementById('spot-detail-body').innerHTML.indexOf('我的点评') > -1 && d.getElementById('spot-detail-body').innerHTML.indexOf('高德评分 4.9 分') > -1);
+  click(w, d.getElementById('btn-review-edit'));
+  check('点评：编辑回填原内容与星级', d.getElementById('review-text').value.indexOf('红墙黄瓦') > -1);
+  setInput(w, d.getElementById('review-text'), '改后：人很多但值得。');
+  click(w, d.querySelector('#review-stars [data-star="4"]'));
+  click(w, d.getElementById('btn-review-submit'));
+  const editedReview = w.spotReviewGet('北京', '故宫');
+  check('点评：编辑后更新（4 星 + 新文字）', !!editedReview && editedReview.stars === 4 && editedReview.text.indexOf('人很多') > -1, JSON.stringify(editedReview));
+  click(w, d.getElementById('btn-review-del'));
+  check('点评：删除后 localStorage 清空', w.spotReviewGet('北京', '故宫') === null);
+  check('点评：删除后回到“还没有点评，写第一条”', d.getElementById('spot-detail-body').innerHTML.indexOf('还没有点评，写第一条') > -1);
   w.closeSheet('sheet-spot');
+
+  /* 联网现搜：入口在规划页，范围下拉默认全国 */
+  w.openPlanner();
+  await sleep(50);
+  check('联网搜：搜索框与范围下拉已渲染', !!d.getElementById('pl-spot-search') && !!d.getElementById('pl-spot-city'));
+  setInput(w, d.getElementById('pl-city-search'), '北京');
+  const chipBj2 = d.querySelector('[data-chip="北京"]');
+  if (chipBj2) click(w, chipBj2);
+  await sleep(100);
+  check('联网搜：范围下拉含已选城市北京', d.getElementById('pl-spot-city').innerHTML.indexOf('北京') > -1);
+  setInput(w, d.getElementById('pl-spot-search'), '故宫');
+  await sleep(650);
+  check('联网搜：未配 Key 提示“未配置高德 Key”', d.getElementById('pl-spot-results').innerHTML.indexOf('未配置高德 Key') > -1);
+  check('联网搜：未配 Key 回落到内置景点（含故宫）', d.getElementById('pl-spot-results').innerHTML.indexOf('故宫') > -1);
+  w.APP_CONFIG = { AMAP_WEB_KEY: 'TEST_KEY' };
+  w.spotSearchState.lastReqAt = 0;
+  setInput(w, d.getElementById('pl-spot-search'), '故宫');
+  await sleep(750);
+  const resHtml = d.getElementById('pl-spot-results').innerHTML;
+  check('联网搜：成功显示高德结果', resHtml.indexOf('测试景点A') > -1 && resHtml.indexOf('测试景点B') > -1);
+  check('联网搜：结果显示实时评分', resHtml.indexOf('高德评分 4.8 分（实时）') > -1);
+  check('联网搜：结果无评分显示暂无评分', resHtml.indexOf('暂无评分') > -1);
+  check('联网搜：显示总数与加载更多', resHtml.indexOf('联网找到 30 条') > -1 && !!d.getElementById('btn-spot-more'));
+  w.spotSearchState.lastReqAt = 0;
+  click(w, d.getElementById('btn-spot-more'));
+  await sleep(300);
+  const resHtml2 = d.getElementById('pl-spot-results').innerHTML;
+  check('联网搜：加载更多追加第 2 页（新旧结果共存）', resHtml2.indexOf('测试景点C') > -1 && resHtml2.indexOf('测试景点A') > -1);
+  click(w, d.querySelector('#pl-spot-results [data-amapdetail]'));
+  await sleep(200);
+  check('联网搜：点结果打开详情并显示实时评分', d.getElementById('spot-detail-body').innerHTML.indexOf('高德评分 4.8 分（实时）') > -1);
+  w.closeSheet('sheet-spot');
+  amapMode = 'fail';
+  w.spotSearchState.lastReqAt = 0;
+  setInput(w, d.getElementById('pl-spot-search'), '故宫');
+  await sleep(800);
+  const resHtml3 = d.getElementById('pl-spot-results').innerHTML;
+  check('联网搜：失败提示并回落内置景点', resHtml3.indexOf('联网搜索失败') > -1 && resHtml3.indexOf('故宫') > -1);
+  amapMode = 'ok';
 
   /* ---- G6：Leaflet 加载失败 → 示意路线图（独立实例） ---- */
   const dom2 = makeDom(null, { capAppMock: true });

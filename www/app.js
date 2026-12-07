@@ -85,26 +85,29 @@ function interCityEstimate(a, b) {
    照片显示占位图），绝不抛错、绝不阻塞首屏。 */
 var spotCoordsData = null;  /* {"景点名": {lat, lng, source, city, ...}}，376 条 */
 var spotPhotosData = null;  /* {"景点名": {url, credit, author, title, city}}，90 条 */
+var spotRatingsData = null; /* v1.3.5：{"景点名": {city, poi_id, rating, fetched_date}}，364 条（376 库减 12 条港澳景点；有评分 213 条，无评分 151 条，rating 为 null）；评分来自高德 place/text，核验日期 2026-12-07，App 内只显示评分，不编造评论 */
 var spotDataPromise = null;
 var spotDataLoaded = false;
 function loadSpotData() {
-  if (spotDataLoaded) return Promise.resolve({ coords: spotCoordsData, photos: spotPhotosData });
+  if (spotDataLoaded) return Promise.resolve({ coords: spotCoordsData, photos: spotPhotosData, ratings: spotRatingsData });
   if (spotDataPromise) return spotDataPromise;
   if (typeof fetch !== 'function') {
-    spotCoordsData = {}; spotPhotosData = {}; spotDataLoaded = true;
-    return Promise.resolve({ coords: {}, photos: {} });
+    spotCoordsData = {}; spotPhotosData = {}; spotRatingsData = {}; spotDataLoaded = true;
+    return Promise.resolve({ coords: {}, photos: {}, ratings: {} });
   }
   spotDataPromise = Promise.all([
     fetch('data/spot-coords.json').then(function (r) { if (!r.ok) throw new Error('coords ' + r.status); return r.json(); }).catch(function () { return {}; }),
-    fetch('data/spot-photos.json').then(function (r) { if (!r.ok) throw new Error('photos ' + r.status); return r.json(); }).catch(function () { return {}; })
+    fetch('data/spot-photos.json').then(function (r) { if (!r.ok) throw new Error('photos ' + r.status); return r.json(); }).catch(function () { return {}; }),
+    fetch('data/spot-ratings.json').then(function (r) { if (!r.ok) throw new Error('ratings ' + r.status); return r.json(); }).catch(function () { return {}; })
   ]).then(function (parts) {
-    spotCoordsData = parts[0] || {}; spotPhotosData = parts[1] || {};
+    spotCoordsData = parts[0] || {}; spotPhotosData = parts[1] || {}; spotRatingsData = parts[2] || {};
     spotDataLoaded = true;
     refreshSpotPhotos(); /* 数据到货后只把占位图原地换成真照片，不重渲染整页（不打断天气芯片/联网查询等异步 UI） */
-    return { coords: spotCoordsData, photos: spotPhotosData };
+    refreshSpotRatings(); /* 同理：把评分空位原地填上，不重渲染 */
+    return { coords: spotCoordsData, photos: spotPhotosData, ratings: spotRatingsData };
   }).catch(function () {
-    spotCoordsData = {}; spotPhotosData = {}; spotDataLoaded = true;
-    return { coords: {}, photos: {} };
+    spotCoordsData = {}; spotPhotosData = {}; spotRatingsData = {}; spotDataLoaded = true;
+    return { coords: {}, photos: {}, ratings: {} };
   });
   return spotDataPromise;
 }
@@ -145,6 +148,46 @@ function spotPhotoLookup(name, city) {
   if (!e || !e.url) return null;
   if (city && e.city && e.city !== city) return null;
   return e;
+}
+/* v1.3.5：高德评分查询（按名 + 城市，同名景点按城市匹配，城市对不上不用该条）。
+   rating 为 null 表示高德未返回评分，界面显示“暂无评分”，绝不写 0 分、不编造。
+   liveRating：联网现搜结果自带的实时评分（biz_ext.rating），有则优先显示，标注“实时”。 */
+var SPOT_RATING_DATE = '2026-12-07';
+function spotRatingLookup(name, city) {
+  if (!spotRatingsData) return null;
+  var e = spotRatingsData[name];
+  if (!e) return null;
+  if (city && e.city && e.city !== city) return null;
+  return e;
+}
+function spotRatingHtml(name, city, liveRating) {
+  var cls = 'spot-rating', txt = '';
+  if (liveRating != null && String(liveRating) !== '') {
+    cls += ' has';
+    txt = '★ 高德评分 ' + esc(String(liveRating)) + ' 分（实时）';
+  } else if (spotDataLoaded) {
+    var e = spotRatingLookup(name, city);
+    if (e && e.rating != null && String(e.rating) !== '') {
+      cls += ' has';
+      txt = '★ 高德评分 ' + esc(String(e.rating)) + ' 分（' + SPOT_RATING_DATE + '）';
+    } else {
+      cls += ' none';
+      txt = '暂无评分';
+    }
+  }
+  return '<span class="' + cls + '" data-spotname="' + esc(name) + '" data-spotcity="' + esc(city || '') + '">' + txt + '</span>';
+}
+/* 评分数据到货后，把已渲染的评分空位原地填上（详情弹层 / 地图卡片 / 景点列表通用），不重渲染整页 */
+function refreshSpotRatings() {
+  if (!spotDataLoaded) return;
+  try {
+    document.querySelectorAll('.spot-rating[data-spotname]').forEach(function (el) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = spotRatingHtml(el.getAttribute('data-spotname') || '', el.getAttribute('data-spotcity') || '');
+      var fresh = tmp.firstChild;
+      if (fresh && el.parentNode) el.parentNode.replaceChild(fresh, el);
+    });
+  } catch (e) { /* 评分刷新失败不影响主流程 */ }
 }
 /* ---------- v1.3.4：一键规划最优路线（最近邻 + haversine 直线距离，全部为估算） ----------
    坐标来源（按优先级）：调研坐标（nominatim/wikidata/city-db 精确；city-center 为城市中心估算）
@@ -530,7 +573,7 @@ function esc(s) {
 }
 
 /* ---------- 状态 ---------- */
-var state = { tripId: null, tab: 'plan', day: null, editStopId: null, orderParsed: [], noteParsed: [], planView: 'list', mapDay: 'all', lastRoutePlan: null, lastSpotDetail: null };
+var state = { tripId: null, tab: 'plan', day: null, editStopId: null, orderParsed: [], noteParsed: [], planView: 'list', mapDay: 'all', lastRoutePlan: null, lastSpotDetail: null, lastAmapPoi: null };
 
 /* ---------- 旅行列表 ---------- */
 function renderTrips() {
@@ -729,6 +772,7 @@ function openPlanner() {
 }
 function renderPlanner() {
   if (!planner) return;
+  renderSpotSearchScope(); /* v1.3.5：联网搜景点范围下拉（全国 + 已选城市） */
   /* 顶部汇总 + 路线时间轴 */
   $('pl-total').value = plannerTotalDays() ? plannerTotalDays() + '天 ' + planner.start.slice(5) + '→' + plannerEndDate().slice(5) : '0天';
   var tl = $('pl-timeline');
@@ -804,7 +848,7 @@ function renderPlanner() {
         '<div class="pc-head"><div class="pc-name"><b>' + esc(c.name) + '</b>' + genTag + '<span>建议 ' + suggestedDays(c.name) + ' 天' + (cityNeedsPermit(c.name) ? ' · 🛂 需港澳通行证' : '') + parentTag + '</span></div>' +
         '<div class="stepper"><button data-dec="' + i + '" type="button">−</button><span>' + days + ' 天</span><button data-inc="' + i + '" type="button">＋</button></div>' +
         '<button class="mini-btn pc-del" data-del="' + i + '" type="button" title="移除该城市">✕</button></div>' +
-        '<div class="pc-guide-toggle"><button class="mini-link" data-guide="' + esc(c.name) + '" type="button">' + (guideOpen ? '▾ 收起城市攻略' : '▸ 城市攻略：打卡 / 美食 / 住宿 / 交通 / 逐日') + '</button></div>' +
+        '<div class="pc-guide-toggle"><button class="mini-link" data-guide="' + esc(c.name) + '" type="button">' + (guideOpen ? '▾ 收起城市攻略' : '▸ 城市攻略：打卡 / 美食 / 住宿 / 交通 / 逐日') + '</button> <button class="mini-link" data-spotsearch="' + esc(c.name) + '" type="button">🔍 联网搜景点</button></div>' +
         (guideOpen ? '<div class="pc-guide">' + cityGuideHtml(c.name) + '</div>' : '') +
         tabsHtml +
         '<div class="pc-spots">' + plannerRecBody(c.name) + '</div></div>';
@@ -852,6 +896,9 @@ function renderPlanner() {
         planner.guideOpen[name] = !planner.guideOpen[name];
         renderPlanner();
       });
+    });
+    box.querySelectorAll('[data-spotsearch]').forEach(function (b) {
+      b.addEventListener('click', function () { focusSpotSearch(b.getAttribute('data-spotsearch')); });
     });
     box.querySelectorAll('[data-spotdetail]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1154,6 +1201,7 @@ function renderMapCards(model) {
       spotPhotoHtml(m.name, m.city, m.cat) +
       '<div class="map-card-info"><b><span class="map-card-num" style="background:' + m.color + '">' + m.num + '</span> ' + esc(m.name) + '</b>' +
       '<span>' + esc(m.date.slice(5)) + ' · ' + esc(m.time || '') + ' · ' + esc(m.city) + '</span>' +
+      spotRatingHtml(m.name, m.city) +
       (leg ? '<span>到下一站约 ' + leg.label + '（直线距离估算）</span>' : (i === model.shown.length - 1 ? '<span>当天最后一站</span>' : '')) +
       approx + '</div>' +
       '<div class="map-card-btns"><button class="mini-btn" data-mapnav="' + m.id + '" title="导航">🧭</button>' +
@@ -1548,7 +1596,7 @@ function renderPlan(t, days) {
       recHtml = '<div class="day-recs"><h4>📍 ' + esc(dc.name) + ' 推荐 · 点一下加进今天</h4>' +
         missing.map(function (sp) {
           return '<div class="spot-row">' + spotPhotoHtml(sp[0], dc.name, sp[3]) + '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(dc.name) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
-            '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
+            '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' + spotRatingHtml(sp[0], dc.name) + '</div>' +
             '<button class="wish-btn' + (isWishlisted(dc.name, sp[0]) ? ' on' : '') + '" data-wish="' + esc(dc.name) + '|' + esc(sp[0]) + '" type="button">' + (isWishlisted(dc.name, sp[0]) ? '❤️ 已收藏' : '🤍 想去') + '</button>' +
             '<button class="spot-toggle" data-addspot="' + esc(sp[0]) + '" data-addcat="' + esc(sp[3]) + '" data-addnote="' + esc(sp[5] + '（建议游玩约' + sp[4] + '小时）') + '" type="button">＋ 加入</button></div>';
         }).join('') + '</div>';
@@ -2069,6 +2117,17 @@ function bind() {
   $('pl-start').addEventListener('change', function () { if (planner) { planner.start = $('pl-start').value; renderPlanner(); } });
   $('pl-people').addEventListener('change', function () { if (planner) planner.people = $('pl-people').value; });
   $('pl-city-search').addEventListener('input', renderPlanner);
+  /* v1.3.5：联网搜景点（输入防抖 450ms + 回车/按钮立即搜 + 范围切换后重搜） */
+  var spotSearchTimer = null;
+  $('pl-spot-search').addEventListener('input', function () {
+    clearTimeout(spotSearchTimer);
+    spotSearchTimer = setTimeout(function () { runSpotSearch(1); }, 450);
+  });
+  $('pl-spot-search').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); clearTimeout(spotSearchTimer); runSpotSearch(1); }
+  });
+  $('btn-pl-spot-search').addEventListener('click', function () { clearTimeout(spotSearchTimer); runSpotSearch(1); });
+  $('pl-spot-city').addEventListener('change', function () { if (($('pl-spot-search').value || '').trim()) runSpotSearch(1); });
   $('btn-pl-sort').addEventListener('click', plannerSort);
   $('btn-pl-generate').addEventListener('click', plannerGenerate);
   $('btn-pl-locate').addEventListener('click', locateMe);
@@ -2258,7 +2317,7 @@ function plannerRecBody(city) {
     var wished = isWishlisted(city, sp[0]);
     return '<div class="spot-row">' + spotPhotoHtml(sp[0], city, sp[3]) +
       '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(city) + '|' + esc(sp[0]) + '">' + esc(sp[0]) + '</b> <span class="tag">' + esc(sp[3]) + '</span>' +
-      '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p></div>' +
+      '<p>' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' + spotRatingHtml(sp[0], city) + '</div>' +
       '<button class="wish-btn' + (wished ? ' on' : '') + '" data-wish="' + esc(city) + '|' + esc(sp[0]) + '" type="button">' + (wished ? '❤️' : '🤍') + '</button>' +
       '<button class="spot-toggle' + (on ? ' on' : '') + '" data-city="' + esc(city) + '" data-spot="' + esc(sp[0]) + '" type="button">' + (on ? '✓ 已选' : '＋ 加入') + '</button></div>';
   }).join('');
@@ -2389,12 +2448,24 @@ function wireSpotButtons(city, spotName, sp) {
 }
 function spotDescHtml(sp, city, spotName) {
   var name = spotName || (sp ? sp[0] : '');
-  var photo = spotPhotoHtml(name, city, sp ? sp[3] : '景点', 'lg');
-  return photo + (sp ? '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' : '');
+  /* v1.3.5：联网现搜点进来的 POI 有高德实时照片/评分，优先用它；否则用内置照片与批量评分 */
+  var poi = (state.lastAmapPoi && state.lastAmapPoi.name === name) ? state.lastAmapPoi : null;
+  var photo;
+  if (poi && poi.photo) {
+    photo = '<div class="spot-thumb lg"><img class="spot-photo" src="' + esc(poi.photo) + '" alt="' + esc(name) + '" loading="lazy">' +
+      '<span class="spot-credit">图：高德地图</span></div>';
+  } else {
+    photo = spotPhotoHtml(name, city, sp ? sp[3] : '景点', 'lg');
+  }
+  var ratingRow = '<div class="sd-rating">' + spotRatingHtml(name, city, poi ? poi.rating : null) + '</div>';
+  return photo + ratingRow + (sp ? '<p class="sd-desc">' + esc(sp[5]) + ' · 建议游玩约' + sp[4] + '小时</p>' : '');
 }
-/* 地点详情弹层：开放时间与最晚入园 / 预约须知 / 避坑提醒 / 最佳游览时间 */
-function openSpotDetail(city, spotName) {
+/* 地点详情弹层：开放时间与最晚入园 / 预约须知 / 避坑提醒 / 最佳游览时间
+   v1.3.5：poi 可选——联网现搜点进来时带高德 POI（实时评分/照片），详情页优先展示它；
+   点评区（我的点评）统一跟在正文后面，五条渲染路径都经 setSpotDetailBody 接入。 */
+function openSpotDetail(city, spotName, poi) {
   state.lastSpotDetail = { city: city, spot: spotName }; /* 照片数据到货后可刷新本弹层 */
+  state.lastAmapPoi = (poi && poi.name === spotName) ? poi : null;
   var d = spotDetail(city, spotName);
   var info = cityInfo(city);
   var sp = info ? info.spots.filter(function (x) { return x[0] === spotName; })[0] : null;
@@ -2412,7 +2483,7 @@ function openSpotDetail(city, spotName) {
       (d.guide ? '<div class="sd-row"><b>💡 小攻略</b><p>' + esc(d.guide) + '</p></div>' : '') +
       '</div>' +
       '<p class="hint">信息核验日期：2026-12-07。门票与开放时间可能调整，临行前请复核。</p>';
-    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + body + spotButtonsHtml(city, spotName);
+    setSpotDetailBody(spotDescHtml(sp, city, spotName) + body + spotButtonsHtml(city, spotName), city, spotName);
     wireSpotButtons(city, spotName, sp);
     openSheet('sheet-spot');
     return;
@@ -2420,16 +2491,16 @@ function openSpotDetail(city, spotName) {
   /* 本地无详情：先看缓存，命中直接展示；否则先显示“正在联网查询…”，再自动联网查 */
   var cached = spotOnlineCacheGet(city, spotName);
   if (cached) {
-    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotOnlineHtml(cached) + spotButtonsHtml(city, spotName);
+    setSpotDetailBody(spotDescHtml(sp, city, spotName) + spotOnlineHtml(cached) + spotButtonsHtml(city, spotName), city, spotName);
     wireSpotButtons(city, spotName, sp);
     openSheet('sheet-spot');
     return;
   }
-  $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotLoadingHtml() + spotButtonsHtml(city, spotName);
+  setSpotDetailBody(spotDescHtml(sp, city, spotName) + spotLoadingHtml() + spotButtonsHtml(city, spotName), city, spotName);
   wireSpotButtons(city, spotName, sp);
   openSheet('sheet-spot');
   function renderFailed() {
-    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotFailedHtml() + spotButtonsHtml(city, spotName);
+    setSpotDetailBody(spotDescHtml(sp, city, spotName) + spotFailedHtml() + spotButtonsHtml(city, spotName), city, spotName);
     wireSpotButtons(city, spotName, sp);
     var retryBtn = $('btn-spot-retry');
     if (retryBtn) retryBtn.addEventListener('click', function () { openSpotDetail(city, spotName); });
@@ -2439,7 +2510,7 @@ function openSpotDetail(city, spotName) {
     if (!$('sheet-spot') || !$('sheet-spot').classList.contains('open')) return null;
     if (!res) { renderFailed(); return null; }
     spotOnlineCachePut(city, spotName, res);
-    $('spot-detail-body').innerHTML = spotDescHtml(sp, city, spotName) + spotOnlineHtml(res) + spotButtonsHtml(city, spotName);
+    setSpotDetailBody(spotDescHtml(sp, city, spotName) + spotOnlineHtml(res) + spotButtonsHtml(city, spotName), city, spotName);
     wireSpotButtons(city, spotName, sp);
     return res;
   }).catch(function () {
@@ -2448,6 +2519,322 @@ function openSpotDetail(city, spotName) {
     renderFailed();
     return null;
   });
+}
+/* ---------- v1.3.5：我的点评（只存本机 localStorage，不上传、不与高德评分混淆） ---------- */
+var SPOT_REVIEW_LS_KEY = 'gooh-travel-spot-reviews-v1';
+var reviewDraftStars = 0; /* 写点评表单当前选中的星级 */
+function spotReviewKey(city, spot) { return (city || '') + '|' + (spot || ''); }
+function spotReviewsRead() {
+  try { var raw = localStorage.getItem(SPOT_REVIEW_LS_KEY); var d = raw ? JSON.parse(raw) : null; return (d && typeof d === 'object') ? d : {}; }
+  catch (e) { return {}; }
+}
+function spotReviewGet(city, spot) { return spotReviewsRead()[spotReviewKey(city, spot)] || null; }
+function spotReviewSave(city, spot, review) {
+  try {
+    var all = spotReviewsRead();
+    all[spotReviewKey(city, spot)] = review;
+    localStorage.setItem(SPOT_REVIEW_LS_KEY, JSON.stringify(all));
+    return true;
+  } catch (e) { return false; }
+}
+function spotReviewDelete(city, spot) {
+  try {
+    var all = spotReviewsRead();
+    delete all[spotReviewKey(city, spot)];
+    localStorage.setItem(SPOT_REVIEW_LS_KEY, JSON.stringify(all));
+    return true;
+  } catch (e) { return false; }
+}
+function spotReviewStarsText(n) {
+  var s = '';
+  for (var i = 1; i <= 5; i++) s += (i <= n) ? '★' : '☆';
+  return s;
+}
+/* 详情弹层正文统一出口：正文 + 点评区，并接好点评按钮。所有渲染路径都走这里，
+   点评区在“正在联网查询 / 查询失败”时也照常可用。 */
+function setSpotDetailBody(mainHtml, city, spotName) {
+  $('spot-detail-body').innerHTML = mainHtml + spotReviewsHtml(city, spotName);
+  wireSpotReviews(city, spotName);
+}
+function spotReviewsHtml(city, spot) {
+  var r = spotReviewGet(city, spot);
+  var inner;
+  if (r) {
+    inner = '<div class="my-review"><div class="my-review-head"><b>我的点评</b>' +
+      '<span class="review-stars-text">' + spotReviewStarsText(r.stars || 0) + '</span>' +
+      '<span class="review-date">' + esc(r.date || '') + '</span></div>' +
+      '<p>' + esc(r.text || '') + '</p>' +
+      '<div class="btn-row"><button class="btn ghost small" id="btn-review-edit" type="button">✏️ 编辑</button>' +
+      '<button class="btn ghost small" id="btn-review-del" type="button">🗑️ 删除</button></div></div>';
+  } else {
+    inner = '<p class="hint">还没有点评，写第一条</p>' +
+      '<div class="btn-row"><button class="btn ghost small" id="btn-review-new" type="button">✍️ 写点评</button></div>';
+  }
+  return '<div class="review-sec"><h4>💬 我的点评</h4>' + inner +
+    '<div id="review-form" style="display:none">' +
+    '<div class="review-stars" id="review-stars">' +
+    [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-star="' + n + '" aria-label="' + n + '星">☆</button>'; }).join('') +
+    '</div>' +
+    '<textarea id="review-text" rows="3" maxlength="500" placeholder="写下你的感受…（最多 500 字）"></textarea>' +
+    '<div class="btn-row"><button class="btn ghost small" id="btn-review-cancel" type="button">取消</button>' +
+    '<button class="btn small" id="btn-review-submit" type="button">提交点评</button></div></div>' +
+    '<p class="hint">点评只保存在本机，换手机不会同步。</p></div>';
+}
+function reviewFormSetStars(n) {
+  reviewDraftStars = n;
+  var box = $('review-stars');
+  if (!box) return;
+  box.querySelectorAll('[data-star]').forEach(function (b) {
+    var v = +b.getAttribute('data-star');
+    b.textContent = (v <= n) ? '★' : '☆';
+    b.classList.toggle('on', v <= n);
+  });
+}
+function refreshSpotReviews(city, spot) {
+  var sec = document.querySelector('#spot-detail-body .review-sec');
+  if (!sec) return;
+  var tmp = document.createElement('div');
+  tmp.innerHTML = spotReviewsHtml(city, spot);
+  var fresh = tmp.firstChild;
+  if (fresh) sec.parentNode.replaceChild(fresh, sec);
+  wireSpotReviews(city, spot);
+}
+function wireSpotReviews(city, spot) {
+  var form = $('review-form');
+  function openForm(editing) {
+    var r = editing ? spotReviewGet(city, spot) : null;
+    if (!form) return;
+    form.style.display = '';
+    reviewFormSetStars(r ? (r.stars || 0) : 0);
+    var ta = $('review-text');
+    if (ta) ta.value = r ? (r.text || '') : '';
+    if (ta) { try { ta.focus(); } catch (e) {} }
+  }
+  var btnNew = $('btn-review-new');
+  if (btnNew) btnNew.addEventListener('click', function () { openForm(false); });
+  var btnEdit = $('btn-review-edit');
+  if (btnEdit) btnEdit.addEventListener('click', function () { openForm(true); });
+  var btnDel = $('btn-review-del');
+  if (btnDel) btnDel.addEventListener('click', function () {
+    if (typeof confirm === 'function' && !confirm('确定删除这条点评吗？')) return;
+    spotReviewDelete(city, spot);
+    refreshSpotReviews(city, spot);
+    toast('点评已删除');
+  });
+  var btnCancel = $('btn-review-cancel');
+  if (btnCancel) btnCancel.addEventListener('click', function () { if (form) form.style.display = 'none'; });
+  var starsBox = $('review-stars');
+  if (starsBox) starsBox.querySelectorAll('[data-star]').forEach(function (b) {
+    b.addEventListener('click', function () { reviewFormSetStars(+b.getAttribute('data-star')); });
+  });
+  var btnSubmit = $('btn-review-submit');
+  if (btnSubmit) btnSubmit.addEventListener('click', function () {
+    var text = ($('review-text') ? $('review-text').value : '').trim();
+    if (!reviewDraftStars) { toast('请先点星星打分（1–5 星）'); return; }
+    if (!text) { toast('请写一点文字再提交'); return; }
+    var ok = spotReviewSave(city, spot, { stars: reviewDraftStars, text: text, date: fmtDate(new Date()) });
+    if (!ok) { toast('保存失败，可能是存储空间不足'); return; }
+    refreshSpotReviews(city, spot);
+    toast('点评已保存（仅保存在本机）');
+  });
+}
+
+/* ---------- v1.3.5：高德联网现搜景点（restapi.amap.com/v3/place/text，CORS 允许直接调） ----------
+   Key 只从 www/config.js 的 APP_CONFIG.AMAP_WEB_KEY 读，占位符或未填时不发起请求，
+   界面提示“未配置 Key”并回落到内置景点。搜索结果只渲染、不写入任何内置数据文件。 */
+var AMAP_PLACE_TEXT_URL = 'https://restapi.amap.com/v3/place/text';
+var AMAP_SEARCH_OFFSET = 25; /* 每页 25 条 */
+function amapWebKey() {
+  try {
+    var c = (typeof APP_CONFIG !== 'undefined' && APP_CONFIG) || null;
+    var k = c ? (c.AMAP_WEB_KEY || '') : '';
+    if (!k || k === 'PASTE_YOUR_AMAP_WEB_KEY_HERE') return '';
+    return k;
+  } catch (e) { return ''; }
+}
+function fetchJsonRetry(url, ms, retries) {
+  return fetchJsonTimeout(url, ms).catch(function (e) {
+    if (retries > 0) return fetchJsonRetry(url, ms, retries - 1);
+    throw e;
+  });
+}
+var spotSearchState = { q: '', city: '', page: 1, count: 0, loading: false, lastReqAt: 0, results: [] };
+function amapSearchSpots(keyword, city, page) {
+  var key = amapWebKey();
+  if (!key) return Promise.reject(new Error('no-key'));
+  var params = 'key=' + encodeURIComponent(key) +
+    '&keywords=' + encodeURIComponent(keyword) +
+    '&types=110000' +
+    '&city=' + encodeURIComponent(city || '') +
+    '&extensions=all&offset=' + AMAP_SEARCH_OFFSET + '&page=' + (page || 1) + '&output=json';
+  return fetchJsonRetry(AMAP_PLACE_TEXT_URL + '?' + params, 8000, 2).then(function (j) {
+    if (!j || j.status !== '1') throw new Error('amap ' + (j ? (j.infocode || j.info || 'unknown') : 'empty'));
+    return { count: +(j.count || 0), pois: parseAmapPois(j) };
+  });
+}
+function parseAmapPois(j) {
+  var pois = (j && j.pois) || [];
+  return pois.map(function (p) {
+    var loc = String(p.location || '').split(',');
+    var photo = (p.photos && p.photos[0] && p.photos[0].url) || '';
+    var rating = (p.biz_ext && p.biz_ext.rating) || '';
+    return {
+      id: p.id || '', name: p.name || '', type: p.type || '', address: p.address || '',
+      city: p.cityname || '', adname: p.adname || '',
+      lat: (loc[0] && loc[1]) ? +loc[1] : null, lng: (loc[0] && loc[1]) ? +loc[0] : null,
+      photo: photo, rating: rating, tel: p.tel || ''
+    };
+  }).filter(function (p) { return !!p.name; });
+}
+/* 搜索框联动的城市范围下拉：全国 + 已选城市；城市列表变化时才重建选项，不丢用户已选值 */
+var spotSearchScopeKey = null;
+function renderSpotSearchScope() {
+  var sel = $('pl-spot-city');
+  if (!sel || !planner) return;
+  var names = planner.cities.map(function (c) { return c.name; });
+  var key = names.join('|');
+  if (key === spotSearchScopeKey) return;
+  spotSearchScopeKey = key;
+  var cur = sel.value || '';
+  sel.innerHTML = '<option value="">全国</option>' + names.map(function (n) {
+    return '<option value="' + esc(n) + '"' + (cur === n ? ' selected' : '') + '>' + esc(n) + '</option>';
+  }).join('');
+  if (cur && names.indexOf(cur) === -1) sel.value = '';
+}
+/* 每城卡片上的“🔍 联网搜”：把范围切到该城并聚焦搜索框 */
+function focusSpotSearch(city) {
+  var sel = $('pl-spot-city'), inp = $('pl-spot-search');
+  renderSpotSearchScope();
+  if (sel) sel.value = city || '';
+  spotSearchState.city = city || '';
+  if (inp) {
+    try { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    if (inp.value.trim()) runSpotSearch(1);
+  }
+}
+function runSpotSearch(page) {
+  var box = $('pl-spot-results');
+  if (!box) return;
+  var q = ($('pl-spot-search').value || '').trim();
+  var city = $('pl-spot-city') ? ($('pl-spot-city').value || '') : '';
+  spotSearchState.q = q; spotSearchState.city = city;
+  if (!q) {
+    spotSearchState.results = []; spotSearchState.count = 0; spotSearchState.page = 1;
+    box.innerHTML = '<p class="hint">输入关键词联网搜索景点；留空时显示内置推荐。</p>';
+    return;
+  }
+  /* 节流：两次请求至少间隔 400ms（输入框本身还有 450ms 防抖） */
+  var now = Date.now();
+  if (spotSearchState.loading || now - spotSearchState.lastReqAt < 400) return;
+  spotSearchState.loading = true; spotSearchState.lastReqAt = now;
+  var pg = page || 1;
+  if (pg === 1) box.innerHTML = '<p class="hint">正在联网搜索「' + esc(q) + '」…</p>';
+  /* 无网络：直接回落内置，不发请求 */
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    spotSearchState.loading = false;
+    box.innerHTML = '<p class="hint">📡 当前无网络，已回落到内置景点（离线可用）。</p>';
+    renderLocalSpotFallback(q, city, box);
+    return;
+  }
+  if (!amapWebKey()) {
+    spotSearchState.loading = false;
+    box.innerHTML = '<p class="hint">⚠️ 未配置高德 Key：请负责人在 www/config.js 里填入高德开放平台 Web 服务 Key 后再联网搜索。下面是内置景点匹配结果。</p>';
+    renderLocalSpotFallback(q, city, box);
+    return;
+  }
+  amapSearchSpots(q, city, pg).then(function (res) {
+    spotSearchState.loading = false;
+    spotSearchState.page = pg; spotSearchState.count = res.count;
+    if (pg === 1) spotSearchState.results = res.pois; else spotSearchState.results = spotSearchState.results.concat(res.pois);
+    renderSpotSearchResults(box);
+  }).catch(function (err) {
+    spotSearchState.loading = false;
+    box.innerHTML = '<p class="hint">📡 联网搜索失败（' + esc(err && err.message ? err.message : '网络异常') + '），已回落到内置景点。</p>';
+    renderLocalSpotFallback(q, city, box);
+  });
+}
+function spotSearchResultRow(p) {
+  var thumb;
+  if (p.photo) {
+    thumb = '<div class="spot-thumb"><img class="spot-photo" src="' + esc(p.photo) + '" alt="' + esc(p.name) + '" loading="lazy"></div>';
+  } else {
+    thumb = '<div class="spot-thumb ph" data-spotname="' + esc(p.name) + '" data-spotcity="' + esc(p.city || '') + '" data-spotcat="景点"><span class="spot-ph-emoji">🏞️</span><span class="spot-ph-text">暂无照片</span></div>';
+  }
+  return '<div class="spot-row">' + thumb +
+    '<div class="spot-info"><b class="spot-name" data-amapdetail="' + esc(p.city || '') + '|' + esc(p.name) + '">' + esc(p.name) + '</b> <span class="tag">' + esc(p.type ? p.type.split(';').pop() : '景点') + '</span>' +
+    '<p>' + esc(p.address || p.adname || '') + '</p>' + spotRatingHtml(p.name, p.city, p.rating || null) + '</div></div>';
+}
+function renderSpotSearchResults(box) {
+  var list = spotSearchState.results;
+  var html = '<p class="hint">联网找到 ' + spotSearchState.count + ' 条，已显示 ' + list.length + ' 条（来源：高德地图）</p>';
+  if (!list.length) {
+    html += '<p class="hint">没有找到相关景点，换个关键词试试，或看看下面的内置景点。</p>';
+    box.innerHTML = html;
+    return;
+  }
+  html += '<div class="spot-search-results">' + list.map(spotSearchResultRow).join('') + '</div>';
+  if (spotSearchState.count > list.length) {
+    html += '<div class="btn-row"><button class="btn ghost block" id="btn-spot-more" type="button">加载更多（还剩 ' + (spotSearchState.count - list.length) + ' 条）</button></div>';
+  }
+  box.innerHTML = html;
+  wireSpotSearchResults(box);
+}
+function wireSpotSearchResults(box) {
+  box.querySelectorAll('[data-amapdetail]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var parts = b.getAttribute('data-amapdetail').split('|');
+      var city = parts[0], name = parts.slice(1).join('|');
+      var poi = null;
+      spotSearchState.results.forEach(function (p) { if (p.name === name && (!city || p.city === city)) poi = p; });
+      openSpotDetail(city || spotSearchState.city, name, poi);
+    });
+  });
+  var more = $('btn-spot-more');
+  if (more) more.addEventListener('click', function () { runSpotSearch(spotSearchState.page + 1); });
+}
+/* 断网 / 未配 Key / 搜索失败时的回落：内置 376 条坐标库 + 城市库景点按关键词匹配，只读不写 */
+function renderLocalSpotFallback(q, city, box) {
+  ensureSpotData();
+  function doRender() {
+    var found = [];
+    var seen = {};
+    function push(name, c) {
+      if (!name || seen[name + '|' + c]) return;
+      if (name.indexOf(q) === -1 && q.indexOf(name) === -1) return;
+      if (city && c && c !== city) return;
+      seen[name + '|' + c] = true;
+      found.push({ name: name, city: c || '', type: '景点', address: '', photo: '', rating: '' });
+    }
+    if (spotCoordsData) Object.keys(spotCoordsData).forEach(function (n) { push(n, spotCoordsData[n].city || ''); });
+    if (city) {
+      var info = cityInfo(city);
+      (info && info.spots || []).forEach(function (sp) { push(sp[0], city); });
+    } else {
+      (planner ? planner.cities : []).forEach(function (c) {
+        var inf = cityInfo(c.name);
+        (inf && inf.spots || []).forEach(function (sp) { push(sp[0], c.name); });
+      });
+    }
+    found = found.slice(0, AMAP_SEARCH_OFFSET);
+    if (!found.length) {
+      box.innerHTML += '<p class="hint">内置景点里也没有「' + esc(q) + '」的相关结果，换个关键词试试。</p>';
+      return;
+    }
+    box.innerHTML += '<p class="hint">内置景点匹配 ' + found.length + ' 条：</p><div class="spot-search-results">' +
+      found.map(function (p) {
+        return '<div class="spot-row">' + spotPhotoHtml(p.name, p.city, '景点') +
+          '<div class="spot-info"><b class="spot-name" data-spotdetail="' + esc(p.city) + '|' + esc(p.name) + '">' + esc(p.name) + '</b> <span class="tag">内置</span>' +
+          '<p>' + esc(p.city || '') + '</p>' + spotRatingHtml(p.name, p.city) + '</div></div>';
+      }).join('') + '</div>';
+    box.querySelectorAll('[data-spotdetail]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var parts = b.getAttribute('data-spotdetail').split('|');
+        openSpotDetail(parts[0], parts.slice(1).join('|'));
+      });
+    });
+  }
+  if (spotDataLoaded) doRender();
+  else loadSpotData().then(doRender).catch(doRender);
 }
 /* 当日一句话概览：主题 + 核心点 + 首末时间（RESEARCH 结论 2） */
 function dayOverviewHtml(stops) {

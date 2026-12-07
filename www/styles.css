@@ -685,3 +685,25 @@ body.sheet-locked #app { overflow: hidden; }
 .map-fallback-legs { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
 .map-fallback-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .map-fallback-leg { font-size: 12.5px; color: var(--ink-2); }
+
+/* ---------- v1.3.5：高德评分 / 联网搜景点 / 我的点评 ---------- */
+.spot-rating { display: block; font-size: 12.5px; color: var(--brand-dark); font-weight: 700; margin-top: 3px; line-height: 1.4; }
+.spot-rating.none { color: var(--muted); font-weight: 400; }
+.sd-rating { margin-bottom: 10px; }
+.sd-rating .spot-rating { font-size: 14px; }
+.map-card-info .spot-rating { margin-top: 0; }
+#pl-spot-results { margin-top: 10px; }
+#pl-spot-results .spot-search-results { display: flex; flex-direction: column; }
+#pl-spot-results .spot-row { align-items: flex-start; }
+.review-sec { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.review-sec h4 { font-size: 15px; margin-bottom: 8px; }
+.my-review-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.my-review-head b { font-size: 14px; }
+.review-stars-text { color: #f59e0b; font-size: 15px; letter-spacing: 1px; }
+.review-date { font-size: 12px; color: var(--muted); }
+.my-review p { font-size: 14px; color: var(--ink-2); line-height: 1.65; }
+.review-stars { display: flex; gap: 4px; margin: 4px 0 10px; }
+.review-stars button { border: none; background: none; font-size: 30px; line-height: 1; color: #d1d5db; cursor: pointer; padding: 2px 4px; min-width: 40px; min-height: 40px; }
+.review-stars button.on { color: #f59e0b; }
+#review-text { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; font-family: inherit; resize: vertical; }
+#review-text:focus { outline: none; border-color: var(--brand); }
